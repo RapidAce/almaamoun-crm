@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex, nofollow">
+<title>Al-Maamoun CRM</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231f3a5f'/><text x='50' y='66' font-size='46' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>AM</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js"></script>
+<script src="crm-core.js"></script>
+<style>
+:root{--navy:#1f3a5f;--navy2:#2b4c77;--teal:#0f766e;--teal2:#14b8a6;--bg:#f4f6f9;--card:#fff;--line:#e2e8f0;--text:#0f172a;--muted:#64748b;--red:#dc2626;--amber:#d97706;--green:#16a34a;--blue:#2563eb;--r:12px;--shadow:0 1px 2px rgba(15,23,42,.06),0 2px 8px rgba(15,23,42,.05)}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+a{color:var(--blue);text-decoration:none}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:10px 14px calc(10px);padding-top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
+.top .brand{font-weight:700;font-size:16px;white-space:nowrap}
+.top .brand small{display:block;font-weight:400;font-size:11px;opacity:.75}
+.top .sp{flex:1}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.15);white-space:nowrap}
+.pill.ok{background:rgba(20,184,166,.35)}.pill.warn{background:#d97706}.pill.err{background:#dc2626}
+.depts{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;background:var(--navy2);position:sticky;top:52px;z-index:19;scrollbar-width:none}
+.depts::-webkit-scrollbar{display:none}
+.chip{border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap}
+.chip.on{background:#fff;color:var(--navy);border-color:#fff;font-weight:600}
+.layout{display:flex;min-height:calc(100vh - 100px)}
+nav.side{display:none}
+main{flex:1;padding:14px 14px 96px;max-width:1100px;margin:0 auto;width:100%}
+nav.bottom{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:30}
+nav.bottom a{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted);padding:4px 8px;min-width:58px}
+nav.bottom a .i{font-size:20px;line-height:1.2}
+nav.bottom a.on{color:var(--navy);font-weight:600}
+nav.bottom a.plus .i{background:var(--teal);color:#fff;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:26px;margin-top:-14px;box-shadow:var(--shadow)}
+@media(min-width:900px){
+  nav.bottom{display:none}
+  nav.side{display:block;width:230px;flex:none;background:#fff;border-right:1px solid var(--line);padding:12px 8px;position:sticky;top:100px;height:calc(100vh - 100px);overflow:auto}
+  nav.side a{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:8px;color:var(--text);font-size:14px}
+  nav.side a.on{background:#e8eef6;color:var(--navy);font-weight:600}
+  nav.side .grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:12px 12px 4px}
+  main{padding:20px 24px 40px}
+}
+h1{font-size:21px;margin:4px 0 12px}h2{font-size:16px;margin:20px 0 8px}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+@media(min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:12px}
+.kpi .v{font-size:22px;font-weight:700;color:var(--navy)}.kpi .l{font-size:12px;color:var(--muted)}
+.kpi.alert .v{color:var(--red)}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.danger{color:var(--red);border-color:#fecaca}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.quick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+@media(min-width:700px){.quick{grid-template-columns:repeat(4,1fr)}}
+.quick .btn{justify-content:center;padding:12px}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:#fff;border-radius:10px;box-shadow:var(--shadow);padding:11px 13px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;border-left:4px solid transparent}
+.item:active{background:#f8fafc}
+.item .main{flex:1;min-width:0}
+.item .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.item .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+.item .r{text-align:right;font-size:12.5px;white-space:nowrap}
+.item .r b{display:block;font-size:14px;color:var(--navy)}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2f7;color:#334155;margin:2px 4px 0 0;white-space:nowrap}
+.b-Trading{background:#dbeafe;color:#1e40af}.b-HVAC{background:#ccfbf1;color:#115e59}.b-Sheet{background:#fef3c7;color:#92400e}
+.b-won{background:#dcfce7;color:#166534}.b-lost{background:#fee2e2;color:#991b1b}.b-open{background:#e0e7ff;color:#3730a3}.b-hold{background:#f1f5f9;color:#475569}
+.due-over{border-left-color:var(--red)}.due-today{border-left-color:var(--amber)}.due-soon{border-left-color:var(--teal2)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.toolbar input[type=search]{flex:1;min-width:160px}
+.inp,select.inp,textarea.inp{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:9px 10px;background:#fff;font-size:15px}
+textarea.inp{min-height:84px;resize:vertical}
+.inp:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
+.form{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:700px){.form{grid-template-columns:1fr 1fr}.form .wide{grid-column:1/-1}}
+.form label{display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px}
+.form label .req{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{font-weight:400;font-size:13px;border:1px solid #cbd5e1;border-radius:999px;padding:5px 10px;display:flex;gap:5px;align-items:center;margin:0;background:#fff}
+.chips input{margin:0}
+.fields{display:grid;grid-template-columns:1fr;gap:2px 16px}
+@media(min-width:700px){.fields{grid-template-columns:1fr 1fr}}
+.fields .f{padding:7px 0;border-bottom:1px solid #f1f5f9;min-width:0}
+.fields .f.wide{grid-column:1/-1}
+.fields .k{font-size:11.5px;color:var(--muted)}.fields .v{word-wrap:break-word;white-space:pre-wrap}
+.sticky-actions{position:sticky;bottom:72px;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 4px;display:flex;gap:8px;justify-content:flex-end}
+@media(min-width:900px){.sticky-actions{bottom:0}}
+.fab{position:fixed;right:18px;bottom:84px;background:var(--teal);color:#fff;border:none;border-radius:50%;width:54px;height:54px;font-size:28px;box-shadow:0 4px 14px rgba(0,0,0,.2);z-index:25}
+@media(min-width:900px){.fab{bottom:28px;right:28px}}
+.bar{height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--teal)}
+.stage-row{display:grid;grid-template-columns:130px 1fr 90px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.sec-h{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px}
+.sec-h h2{margin:0}
+.empty{color:var(--muted);text-align:center;padding:24px 10px;font-size:14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.plan .op{border-left:4px solid var(--line);padding:8px 10px;background:#fff;border-radius:8px;margin-bottom:6px;font-size:13.5px}
+.plan .op.insert{border-left-color:var(--green)}.plan .op.update{border-left-color:var(--blue)}.plan .op.error{border-left-color:var(--red);background:#fef2f2}.plan .op.nochange{opacity:.6}
+.plan .ch{font-size:12.5px;color:#334155;margin-top:3px}
+.plan .ch s{color:#94a3b8}
+table.mini{width:100%;border-collapse:collapse;font-size:13px}
+table.mini th,table.mini td{padding:6px 6px;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:top}
+table.mini th{font-size:11.5px;color:var(--muted);font-weight:600}
+table.mini td.n{text-align:right;white-space:nowrap}
+.login{max-width:520px;margin:40px auto;text-align:center}
+.login .logo{width:70px;height:70px;border-radius:16px;background:var(--navy);color:#fff;font-weight:800;font-size:28px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.hide{display:none!important}
+code{background:#eef2f7;padding:1px 5px;border-radius:5px;font-size:12.5px}
+.loading{display:flex;align-items:center;justify-content:center;gap:10px;padding:60px 0;color:var(--muted)}
+.spin{width:18px;height:18px;border:3px solid #cbd5e1;border-top-color:var(--teal);border-radius:50%;animation:sp 0.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Al-Maamoun CRM<small>BD · Sales · Trading</small></div>
+  <div class="sp"></div>
+  <span id="savePill" class="pill">…</span>
+</header>
+<div class="depts" id="deptBar"></div>
+<div class="layout">
+  <nav class="side" id="sideNav"></nav>
+  <main id="app"><div class="loading"><div class="spin"></div>Loading…</div></main>
+</div>
+<nav class="bottom" id="bottomNav"></nav>
+<input type="file" id="fileInput" accept=".xlsx" class="hide">
+
+<script>
+'use strict';
+/* ===================== Config ===================== */
+const DEFAULTS = { clientId: '', path: 'Al-Maamoun CRM/AlMaamoun_CRM.xlsx' };
+const SCOPES = ['Files.ReadWrite', 'User.Read'];
+const LS = { get(k, d) { try { const v = localStorage.getItem('amgcrm_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('amgcrm_' + k, JSON.stringify(v)); } catch (e) {} } };
+const S = { // app state
+  model: null, mode: LS.get('mode', ''), // 'onedrive' | 'local' | ''
+  clientId: LS.get('clientId', DEFAULTS.clientId), path: LS.get('path', DEFAULTS.path),
+  dept: LS.get('dept', 'All'), item: null, eTag: null, account: null, dirty: false, saving: false, saveTimer: null, localName: 'AlMaamoun_CRM.xlsx', lastError: '',
+};
+const C = window.CRM;
+const $ = (s, el) => (el || document).querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtMoney = (v) => (v === '' || v === null || v === undefined || isNaN(+v)) ? '' : (+v).toLocaleString('en-US', { maximumFractionDigits: (+v >= 1000 ? 0 : 3) });
+const fmtDate = (iso) => { if (!iso) return ''; const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }); };
+function toast(msg, ms) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms || 2600); }
+
+/* ===================== Microsoft sign-in + OneDrive file API ===================== */
+let msal = null, msalReady = null;
+async function msalInit() {
+  if (!S.clientId || !window.msal) return null;
+  if (msal) { await msalReady; return msal; }
+  msal = new window.msal.PublicClientApplication({
+    auth: { clientId: S.clientId, authority: 'https://login.microsoftonline.com/consumers', redirectUri: location.origin + location.pathname },
+    cache: { cacheLocation: 'localStorage' },
+  });
+  msalReady = msal.initialize(); await msalReady;
+  return msal;
+}
+async function token() {
+  const app = await msalInit(); if (!app) throw new Error('No Microsoft app (client) ID set. Open Settings.');
+  const acct = app.getActiveAccount() || app.getAllAccounts()[0];
+  if (!acct) { await app.loginRedirect({ scopes: SCOPES }); throw new Error('Redirecting to Microsoft sign-in…'); }
+  app.setActiveAccount(acct); S.account = acct;
+  try { return (await app.acquireTokenSilent({ scopes: SCOPES, account: acct })).accessToken; }
+  catch (e) { await app.acquireTokenRedirect({ scopes: SCOPES, account: acct }); throw new Error('Redirecting to Microsoft sign-in…'); }
+}
+const GRAPH = 'https://graph.microsoft.com/v1.0';
+const pathUrl = () => GRAPH + '/me/drive/root:/' + S.path.split('/').map(encodeURIComponent).join('/');
+async function graph(url, opts) {
+  const t = await token();
+  const r = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + t }, (opts || {}).headers || {}) }));
+  return r;
+}
+async function odLoad() {
+  setPill('Loading…');
+  const meta = await graph(pathUrl());
+  if (meta.status === 404) return { missing: true };
+  if (!meta.ok) throw new Error('OneDrive error ' + meta.status + ': ' + (await meta.text()).slice(0, 200));
+  const item = await meta.json();
+  const dl = item['@microsoft.graph.downloadUrl'];
+  const bin = dl ? await fetch(dl) : await graph(GRAPH + '/me/drive/items/' + item.id + '/content');
+  if (!bin.ok) throw new Error('Download failed (' + bin.status + ')');
+  const buf = await bin.arrayBuffer();
+  S.model = await C.readWorkbook(ExcelJS, buf); S.item = item; S.eTag = item.eTag; S.dirty = false;
+  setPill('Synced', 'ok');
+  return { ok: true };
+}
+async function odSave(createNew) {
+  const buf = await C.writeWorkbook(ExcelJS, S.model);
+  const headers = { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+  let url;
+  if (S.item && !createNew) { url = GRAPH + '/me/drive/items/' + S.item.id + '/content'; if (S.eTag) headers['If-Match'] = S.eTag; }
+  else url = pathUrl() + ':/content';
+  const r = await graph(url, { method: 'PUT', headers, body: buf });
+  if (r.status === 412) throw Object.assign(new Error('The file changed on OneDrive since it was loaded (maybe edited in Excel). Reload, then redo your last change.'), { conflict: true });
+  if (r.status === 423) throw new Error('The file is locked (open in Excel?). Close it there and try again.');
+  if (!r.ok) throw new Error('Save failed ' + r.status + ': ' + (await r.text()).slice(0, 200));
+  S.item = await r.json(); S.eTag = S.item.eTag;
+}
+
+/* ===================== Save orchestration ===================== */
+function setPill(text, cls) { const p = $('#savePill'); p.textContent = text; p.className = 'pill' + (cls ? ' ' + cls : ''); }
+function changed() {
+  C.recompute(S.model); S.dirty = true;
+  if (S.mode === 'onedrive') { setPill('Unsaved…', 'warn'); clearTimeout(S.saveTimer); S.saveTimer = setTimeout(saveNow, 900); }
+  else setPill('Not downloaded', 'warn');
+}
+async function saveNow() {
+  if (S.mode !== 'onedrive') { return downloadXlsx(); }
+  if (S.saving) { clearTimeout(S.saveTimer); S.saveTimer = setTimeout(saveNow, 800); return; }
+  S.saving = true; setPill('Saving…', 'warn');
+  try { await odSave(); S.dirty = false; setPill('Saved ✓', 'ok'); S.lastError = ''; }
+  catch (e) { S.lastError = e.message; setPill(e.conflict ? 'Conflict' : 'Save error', 'err'); toast(e.message, 6000); }
+  finally { S.saving = false; }
+}
+async function downloadXlsx() {
+  const buf = await C.writeWorkbook(ExcelJS, S.model);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = S.localName || 'AlMaamoun_CRM.xlsx'; document.body.appendChild(a); a.click(); a.remove();
+  if (S.mode === 'local') { S.dirty = false; setPill('Downloaded', 'ok'); }
+}
+window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ===================== Data helpers ===================== */
+const tb = (t) => S.model.tables[t];
+const sch = (t) => C.T[t];
+const rowId = (t, r) => r[sch(t).idKey];
+const get = (t, id) => C.byId(S.model, t, id);
+const today = () => C.todayISO();
+function deptOK(r) {
+  if (S.dept === 'All') return true;
+  const v = r.Department ?? r.Departments; if (v === undefined) return true;
+  if (!v) return true;
+  return String(v).split(/;\s*/).includes(S.dept);
+}
+const isOpenOpp = (o) => o.Archived !== 'Yes' && !C.CLOSED_STAGES.includes(o.Stage);
+function stageBadge(st) {
+  const cls = st === 'Won' ? 'b-won' : ['Lost', 'No Bid', 'Cancelled'].includes(st) ? 'b-lost' : st === 'On Hold' ? 'b-hold' : 'b-open';
+  return st ? `<span class="badge ${cls}">${esc(st)}</span>` : '';
+}
+const deptBadge = (d) => String(d || '').split(/;\s*/).filter(Boolean).map(x => `<span class="badge b-${esc(x.split(' ')[0])}">${esc(x)}</span>`).join('');
+function dueClass(iso) { const n = C.daysFromToday(iso); if (n === null) return ''; return n < 0 ? 'due-over' : n === 0 ? 'due-today' : n <= 3 ? 'due-soon' : ''; }
+function dueText(iso) { const n = C.daysFromToday(iso); if (n === null) return ''; return n < 0 ? `${-n}d overdue` : n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n}d`; }
+function phoneLinks(v) {
+  const raw = String(v || '').replace(/[^\d+]/g, ''); if (!raw) return esc(v);
+  let wa = raw.replace(/^\+/, ''); if (wa.length === 8) wa = '965' + wa;
+  return `<a href="tel:${esc(raw)}">${esc(v)}</a> · <a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`;
+}
+
+/* ===================== Navigation ===================== */
+const NAV = [
+  { h: '#/home', i: '🏠', l: 'Home' },
+  { grp: 'Sales' }, { h: '#/t/Opportunities', i: '🎯', l: 'RFQs & Tenders' }, { h: '#/t/Interactions', i: '📝', l: 'Visits & Activity' }, { h: '#/t/Contracts', i: '📑', l: 'Orders & Contracts' },
+  { grp: 'Relationships' }, { h: '#/t/Accounts', i: '🏢', l: 'Accounts' }, { h: '#/t/Contacts', i: '👤', l: 'Contacts' }, { h: '#/t/Principals', i: '🏭', l: 'Principals' },
+  { grp: 'Growth' }, { h: '#/t/Prequal', i: '✅', l: 'Prequal & Vendor Reg.' }, { h: '#/t/References', i: '🏗️', l: 'Track Record' }, { h: '#/t/MarketIntel', i: '📊', l: 'Market Intel' },
+  { grp: 'Tools' }, { h: '#/brain', i: '🧠', l: 'Brain Dump' }, { h: '#/settings', i: '⚙️', l: 'Settings' },
+];
+function renderChrome() {
+  const route = location.hash || '#/home';
+  $('#sideNav').innerHTML = NAV.map(n => n.grp ? `<div class="grp">${n.grp}</div>` : `<a href="${n.h}" class="${route.startsWith(n.h) ? 'on' : ''}"><span>${n.i}</span>${n.l}</a>`).join('');
+  const bn = [{ h: '#/home', i: '🏠', l: 'Home' }, { h: '#/t/Opportunities', i: '🎯', l: 'Pipeline' }, { h: '#/add', i: '+', l: 'Add', plus: 1 }, { h: '#/t/Contacts', i: '👤', l: 'People' }, { h: '#/more', i: '☰', l: 'More' }];
+  $('#bottomNav').innerHTML = bn.map(n => `<a href="${n.h}" class="${n.plus ? 'plus' : ''} ${route.startsWith(n.h) ? 'on' : ''}"><span class="i">${n.i}</span>${n.l}</a>`).join('');
+  const ds = ['All'].concat(S.model ? S.model.lists.Department : C.DEFAULT_LISTS.Department);
+  $('#deptBar').innerHTML = ds.map(d => `<button class="chip ${S.dept === d ? 'on' : ''}" data-dept="${esc(d)}">${esc(d === 'All' ? 'All departments' : d)}</button>`).join('');
+}
+document.addEventListener('click', (e) => {
+  const d = e.target.closest('[data-dept]'); if (d) { S.dept = d.dataset.dept; LS.set('dept', S.dept); route(); return; }
+  const go = e.target.closest('[data-go]'); if (go && !e.target.closest('a,button:not([data-go])')) { location.hash = go.dataset.go; }
+});
+window.addEventListener('hashchange', route);
+
+/* ===================== Router ===================== */
+function route() {
+  renderChrome();
+  const app = $('#app');
+  if (!S.model) return renderStart(app);
+  const h = (location.hash || '#/home').slice(2); const [view, a, b] = h.split('/').map(decodeURIComponent);
+  window.scrollTo(0, 0);
+  try {
+    if (view === 'home' || view === '') return renderHome(app);
+    if (view === 't') return renderTable(app, a);
+    if (view === 'r') return renderRecord(app, a, b);
+    if (view === 'e') return renderEdit(app, a, b);
+    if (view === 'add') return renderAdd(app);
+    if (view === 'more') return renderMore(app);
+    if (view === 'brain') return renderBrain(app);
+    if (view === 'settings') return renderSettings(app);
+    if (view === 'lists') return renderLists(app);
+    renderHome(app);
+  } catch (e) { console.error(e); app.innerHTML = `<div class="card">Something went wrong: ${esc(e.message)}</div>`; }
+}
+
+/* ===================== Start / connect ===================== */
+function renderStart(app, msg) {
+  setPill(S.mode === 'onedrive' ? 'Not connected' : 'No file', 'warn');
+  app.innerHTML = `<div class="login">
+    <div class="logo">AM</div><h1>Al-Maamoun CRM</h1>
+    <p class="muted">Your CRM lives in one Excel file. Connect OneDrive to sync it everywhere, or open the file from this device.</p>
+    ${msg ? `<div class="card" style="text-align:left">${msg}</div>` : ''}
+    <div class="card" style="text-align:left">
+      <b>OneDrive (sync)</b>
+      <p class="small muted">File: <code>${esc(S.path)}</code>${S.clientId ? '' : '<br>Needs a Microsoft app (client) ID first: Settings → Microsoft app ID.'}</p>
+      <div class="row"><button class="btn pri" id="bOD" ${S.clientId ? '' : 'disabled'}>Sign in with Microsoft</button><a class="btn" href="#/settings">Settings</a></div>
+    </div>
+    <div class="card" style="text-align:left">
+      <b>Local file</b>
+      <p class="small muted">Open <code>AlMaamoun_CRM.xlsx</code> from your phone or laptop, work in the app, then download the updated file. Nothing leaves your device.</p>
+      <button class="btn navy" id="bLocal">Open .xlsx file</button>
+    </div>
+  </div>`;
+  $('#bOD').onclick = () => { S.mode = 'onedrive'; LS.set('mode', 'onedrive'); connectOneDrive(); };
+  $('#bLocal').onclick = () => $('#fileInput').click();
+}
+$('#fileInput').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  try {
+    const m = await C.readWorkbook(ExcelJS, await f.arrayBuffer());
+    if (S.model && S.mode === 'onedrive' && S.pendingUpload) { S.model = m; S.pendingUpload = false; await odSave(!S.item); toast('Uploaded to OneDrive ✓'); setPill('Saved ✓', 'ok'); route(); return; }
+    S.model = m; S.mode = 'local'; LS.set('mode', 'local'); S.localName = f.name; S.dirty = false; setPill('Local file', 'warn');
+    location.hash = '#/home'; route();
+  } catch (err) { toast('Could not read that file: ' + err.message, 5000); }
+});
+async function connectOneDrive() {
+  const app = $('#app'); app.innerHTML = `<div class="loading"><div class="spin"></div>Connecting to OneDrive…</div>`;
+  try {
+    const r = await odLoad();
+    if (r.missing) {
+      app.innerHTML = `<div class="login"><div class="card" style="text-align:left"><b>No CRM file at</b> <code>${esc(S.path)}</code>
+        <p class="small muted">Upload your <code>AlMaamoun_CRM.xlsx</code> (it holds your imported 2025 data) and the app will place it there, or start an empty CRM.</p>
+        <div class="row"><button class="btn pri" id="bUp">Upload my .xlsx to OneDrive</button><button class="btn" id="bNew">Start empty CRM</button><a class="btn" href="#/settings">Change path</a></div></div></div>`;
+      $('#bUp').onclick = () => { S.model = C.emptyModel(); S.pendingUpload = true; S.item = null; $('#fileInput').click(); };
+      $('#bNew').onclick = async () => { S.model = C.emptyModel(); S.item = null; await odSave(true); toast('Created ✓'); route(); };
+      return;
+    }
+    route();
+  } catch (e) { if (!/Redirecting/.test(e.message)) renderStart(app, '⚠️ ' + esc(e.message)); }
+}
+
+/* ===================== Home ===================== */
+function agenda() {
+  const out = []; const add = (date, kind, text, sub, href, extra) => { if (date) out.push({ date, kind, text, sub, href, extra }); };
+  tb('Opportunities').filter(o => isOpenOpp(o) && deptOK(o)).forEach(o => {
+    if (o.NextActionDate) add(o.NextActionDate, '🎯', o.NextAction || 'Follow up', (o.ClientName || '') + ' · ' + o.Title, '#/r/Opportunities/' + o.OppID);
+    if (o.ClosingDate && C.daysFromToday(o.ClosingDate) <= 7 && C.daysFromToday(o.ClosingDate) >= -1) add(o.ClosingDate, '⏰', 'Closing: ' + o.Title, o.ClientName || o.ClientRef, '#/r/Opportunities/' + o.OppID);
+  });
+  tb('Interactions').filter(a => a.Status === 'Open' && deptOK(a)).forEach(a => add(a.NextActionDate || a.Date, '📝', a.NextAction || 'Open action', (a.AccountName || '') + ' · ' + (a.Summary || '').slice(0, 60), '#/r/Interactions/' + a.ActivityID, { done: a.ActivityID }));
+  tb('Contacts').filter(c => c.NextFollowUp && c.Active !== 'No').forEach(c => add(c.NextFollowUp, '👤', 'Follow up ' + c.FullName, c.AccountName, '#/r/Contacts/' + c.ContactID));
+  tb('Contracts').filter(k => k.NextActionDate && !['Paid', 'Closed', 'Cancelled'].includes(k.Status) && deptOK(k)).forEach(k => add(k.NextActionDate, '📑', k.NextAction || 'Contract action', k.Title, '#/r/Contracts/' + k.ContractID));
+  tb('Contracts').filter(k => k.PaymentDue && !['Paid', 'Closed', 'Cancelled'].includes(k.Status)).forEach(k => add(k.PaymentDue, '💰', 'Payment due: ' + k.Title, k.ClientName, '#/r/Contracts/' + k.ContractID));
+  tb('Prequal').filter(p => deptOK(p)).forEach(p => {
+    if (p.NextActionDate && !['Approved', 'Not Required'].includes(p.Status)) add(p.NextActionDate, '✅', p.NextAction || 'Prequal follow-up', p.Authority, '#/r/Prequal/' + p.RegID);
+    if (p.ExpiryDate && C.daysFromToday(p.ExpiryDate) <= 45) add(p.ExpiryDate, '⚠️', 'Registration expiring: ' + p.Authority, p.Category, '#/r/Prequal/' + p.RegID);
+  });
+  tb('SupplierQuotes').filter(q => q.Status === 'Sent' && q.SentDate && C.daysFromToday(q.SentDate) <= -4).forEach(q => {
+    const o = get('Opportunities', q.OppID); if (!o || !isOpenOpp(o)) return;
+    add(today(), '📨', 'Chase quote: ' + (q.PrincipalName || ''), o.Title + ' · sent ' + fmtDate(q.SentDate), '#/r/SupplierQuotes/' + q.QuoteID);
+  });
+  return out.sort((a, b) => a.date < b.date ? -1 : 1);
+}
+function renderHome(app) {
+  const opps = tb('Opportunities').filter(deptOK);
+  const open = opps.filter(isOpenOpp);
+  const yr = String(new Date().getFullYear());
+  const wonY = opps.filter(o => o.Stage === 'Won' && String(o.Updated || o.Created).startsWith(yr) && o.Archived !== 'Yes');
+  const lostY = opps.filter(o => ['Lost'].includes(o.Stage) && String(o.Updated || o.Created).startsWith(yr) && o.Archived !== 'Yes');
+  const sum = (a, k) => a.reduce((s, r) => s + (+r[k] || 0), 0);
+  const ag = agenda(); const overdue = ag.filter(x => C.daysFromToday(x.date) < 0).length;
+  const closing = open.filter(o => o.ClosingDate && C.daysFromToday(o.ClosingDate) >= 0 && C.daysFromToday(o.ClosingDate) <= 7).length;
+  const activeK = tb('Contracts').filter(k => deptOK(k) && !['Paid', 'Closed', 'Cancelled'].includes(k.Status));
+  const stages = S.model.lists.Stage.filter(s => !['Won', 'Lost', 'No Bid', 'Cancelled'].includes(s));
+  const maxV = Math.max(1, ...stages.map(s => sum(open.filter(o => o.Stage === s), 'ValueKWD')));
+  const recent = tb('Interactions').filter(deptOK).slice().sort((a, b) => (b.Date || '') < (a.Date || '') ? -1 : 1).slice(0, 5);
+  app.innerHTML = `
+  <h1>${greeting()} 👋</h1>
+  <div class="quick">
+    <a class="btn pri" href="#/e/Interactions/new">📝 Log visit</a>
+    <a class="btn" href="#/e/Opportunities/new">🎯 New RFQ / tender</a>
+    <a class="btn" href="#/e/Contacts/new">👤 New contact</a>
+    <a class="btn" href="#/brain">🧠 Brain dump</a>
+  </div>
+  <div class="kpis">
+    <div class="kpi" data-go="#/t/Opportunities"><div class="v">${open.length}</div><div class="l">Open RFQs & tenders</div></div>
+    <div class="kpi"><div class="v">${fmtMoney(sum(open, 'ValueKWD')) || 0}</div><div class="l">Open pipeline KWD · weighted ${fmtMoney(sum(open, 'WeightedKWD')) || 0}</div></div>
+    <div class="kpi ${overdue ? 'alert' : ''}"><div class="v">${overdue}</div><div class="l">Overdue actions · ${closing} closing ≤7d</div></div>
+    <div class="kpi" data-go="#/t/Contracts"><div class="v">${fmtMoney(sum(wonY, 'ValueKWD')) || 0}</div><div class="l">Won ${yr} KWD · ${wonY.length}W / ${lostY.length}L · ${activeK.length} active orders</div></div>
+  </div>
+  <div class="sec-h"><h2>To do</h2><span class="small muted">${ag.length} items</span></div>
+  <div class="list">${ag.length ? ag.slice(0, 25).map(x => `
+    <div class="item ${dueClass(x.date)}" data-go="${x.href}"><div style="font-size:18px">${x.kind}</div>
+      <div class="main"><div class="t">${esc(x.text)}</div><div class="s">${esc(x.sub || '')}</div></div>
+      <div class="r"><b>${esc(dueText(x.date))}</b>${fmtDate(x.date)}${x.extra && x.extra.done ? `<br><button class="btn sm" data-done="${x.extra.done}">Done</button>` : ''}</div></div>`).join('') : '<div class="empty">Nothing due. Log a visit or add an RFQ to get things moving.</div>'}</div>
+  <div class="sec-h"><h2>Pipeline by stage</h2><a class="small" href="#/t/Opportunities">Open pipeline →</a></div>
+  <div class="card">${stages.map(s => { const g = open.filter(o => o.Stage === s); const v = sum(g, 'ValueKWD'); return `<div class="stage-row"><span>${esc(s)} <span class="muted">(${g.length})</span></span><div class="bar"><i style="width:${Math.round(v / maxV * 100)}%"></i></div><span style="text-align:right">${fmtMoney(v) || '–'}</span></div>`; }).join('')}</div>
+  <div class="sec-h"><h2>Recent activity</h2><a class="small" href="#/t/Interactions">All →</a></div>
+  <div class="list">${recent.map(a => itemHTML('Interactions', a)).join('') || '<div class="empty">No visits logged yet.</div>'}</div>`;
+  app.querySelectorAll('[data-done]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const a = get('Interactions', b.dataset.done); C.updateRecord(S.model, 'Interactions', a, { Status: 'Done' }); changed(); toast('Marked done'); route(); });
+}
+function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning, Abdullah' : h < 18 ? 'Good afternoon, Abdullah' : 'Good evening, Abdullah'; }
+
+/* ===================== List views ===================== */
+const LIST_FILTER = { Opportunities: 'Stage', Interactions: 'Type', Contracts: 'Status', Accounts: 'Type', Contacts: 'BuyingRole', Principals: 'AgencyStatus', Prequal: 'Status', MarketIntel: 'Status', Items: 'Status', SupplierQuotes: 'Status', References: 'Department' };
+const DEFAULT_SORT = { Opportunities: 'ClosingDate', Interactions: '-Date', Contracts: '-AwardDate', MarketIntel: '-ClosingDate', Prequal: 'Status' };
+function itemHTML(t, r) {
+  const s = sch(t); const id = rowId(t, r) || r[s.title];
+  let right = '', badges = '', sub = s.sub.map(k => k === 'Date' || k.endsWith('Date') ? fmtDate(r[k]) : r[k]).filter(Boolean).map(esc).join(' · ');
+  if (t === 'Opportunities') { right = `<b>${fmtMoney(r.ValueKWD)}</b>${r.ClosingDate ? 'closes ' + fmtDate(r.ClosingDate) : ''}`; badges = deptBadge(r.Department) + stageBadge(r.Stage) + (r.Archived === 'Yes' ? '<span class="badge">archived</span>' : ''); sub = [r.ClientRef, r.ClientName].filter(Boolean).map(esc).join(' · '); }
+  else if (t === 'Interactions') { right = `<b>${fmtDate(r.Date)}</b>${esc(r.Type || '')}`; badges = (r.Status === 'Open' ? `<span class="badge b-open">next: ${esc(r.NextAction || '')} ${r.NextActionDate ? '· ' + fmtDate(r.NextActionDate) : ''}</span>` : ''); sub = [r.AccountName, r.ContactNames, r.By].filter(Boolean).map(esc).join(' · '); }
+  else if (t === 'Contracts') { right = `<b>${fmtMoney(r.ValueKWD)}</b>${esc(r.Status || '')}`; badges = deptBadge(r.Department); }
+  else if (t === 'Accounts') { badges = deptBadge(r.Departments) + (r.Priority ? `<span class="badge">${esc(r.Priority)}</span>` : '') + (r.Relationship ? `<span class="badge">${esc(r.Relationship)}</span>` : ''); }
+  else if (t === 'Contacts') { right = r.LastContact ? `<b>${fmtDate(r.LastContact)}</b>last contact` : ''; }
+  else if (t === 'MarketIntel') { right = `<b>${fmtMoney(r.ValueKWD)}</b>${esc(r.Status || '')}`; badges = deptBadge(r.Departments); }
+  else if (t === 'Prequal') { badges = `<span class="badge ${r.Status === 'Approved' ? 'b-won' : r.Status === 'In Progress' || r.Status === 'Submitted' ? 'b-open' : ''}">${esc(r.Status || '')}</span>` + deptBadge(r.Department); }
+  else if (t === 'Items') { right = `<b>${fmtMoney(r.TotalSellKWD)}</b>${esc(r.Qty || '')} ${esc(r.UoM || '')}`; badges = r.Status ? `<span class="badge">${esc(r.Status)}</span>` : ''; sub = [r.Spec, r.PrincipalName, r.Origin].filter(Boolean).map(esc).join(' · '); }
+  else if (t === 'SupplierQuotes') { right = `<b>${fmtMoney(r.AmountKWD)}</b>${esc(r.Status || '')}`; sub = [r.Scope, r.SentDate ? 'sent ' + fmtDate(r.SentDate) : '', r.LeadTime].filter(Boolean).map(esc).join(' · '); }
+  else if (t === 'Principals') { badges = r.AgencyStatus && r.AgencyStatus !== 'None' ? `<span class="badge b-won">${esc(r.AgencyStatus)}</span>` : ''; }
+  else if (t === 'References') { right = `<b>${fmtMoney(r.ValueKWD)}</b>${esc(r.Year || '')}`; badges = deptBadge(r.Department); }
+  const due = r.NextActionDate && (t !== 'Interactions' || r.Status === 'Open') ? dueClass(r.NextActionDate) : '';
+  return `<div class="item ${due}" data-go="#/r/${t}/${encodeURIComponent(id)}"><div class="main"><div class="t" dir="auto">${esc(r[s.title] || '(untitled)')}</div><div class="s" dir="auto">${sub}</div><div>${badges}</div></div><div class="r">${right}</div></div>`;
+}
+function renderTable(app, t) {
+  const s = sch(t); if (!s) return renderHome(app);
+  const st = LS.get('flt_' + t, { q: '', f: '', arch: false, sort: DEFAULT_SORT[t] || '', group: t === 'Opportunities' });
+  const fk = LIST_FILTER[t]; const fl = fk ? (s.fmap[fk].list ? S.model.lists[s.fmap[fk].list] : []) : [];
+  app.innerHTML = `<h1>${s.icon} ${esc(s.label)}</h1><p class="small muted" style="margin-top:-8px">${esc(s.help)}</p>
+    <div class="toolbar">
+      <input type="search" class="inp" id="q" placeholder="Search ${esc(s.label.toLowerCase())}…" value="${esc(st.q)}">
+      ${fk ? `<select class="inp" id="f" style="width:auto"><option value="">All ${esc(s.fmap[fk].label.toLowerCase())}</option>${fl.map(v => `<option ${st.f === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>` : ''}
+      <select class="inp" id="sort" style="width:auto">${sortOptions(s).map(([k, l]) => `<option value="${k}" ${st.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      ${(s.fmap.Archived || s.fmap.Active) ? `<label class="small row" style="gap:4px"><input type="checkbox" id="arch" ${st.arch ? 'checked' : ''}> show ${s.fmap.Archived ? 'archived / closed' : 'inactive'}</label>` : ''}
+      ${t === 'Opportunities' ? `<label class="small row" style="gap:4px"><input type="checkbox" id="grp" ${st.group ? 'checked' : ''}> group by stage</label>` : ''}
+    </div><div id="res"></div>${s.readonly ? '' : `<button class="fab" onclick="location.hash='#/e/${t}/new'">+</button>`}`;
+  const draw = () => {
+    const q = C.norm(st.q); let rows = tb(t).filter(deptOK);
+    if (!st.arch) { if (s.fmap.Archived) rows = rows.filter(isOpenOpp); else if (s.fmap.Active) rows = rows.filter(r => r.Active !== 'No'); }
+    if (st.f && fk) rows = rows.filter(r => r[fk] === st.f);
+    if (q) rows = rows.filter(r => C.norm(Object.values(r).join(' ')).includes(q));
+    if (st.sort) { const desc = st.sort.startsWith('-'), k = st.sort.replace('-', ''); rows = rows.slice().sort((a, b) => { const x = a[k] ?? '', y = b[k] ?? ''; if (x === '' && y !== '') return 1; if (y === '' && x !== '') return -1; const c = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x).localeCompare(String(y)); return desc ? -c : c; }); }
+    else if (t === 'Log') rows = rows.slice().reverse();
+    const res = $('#res');
+    if (!rows.length) { res.innerHTML = `<div class="empty">No records${q || st.f ? ' match' : ' yet'}.</div>`; return; }
+    const lim = 300;
+    if (t === 'Opportunities' && st.group) {
+      res.innerHTML = S.model.lists.Stage.map(sg => { const g = rows.filter(r => r.Stage === sg); if (!g.length) return ''; return `<div class="sec-h"><h2>${esc(sg)} <span class="muted">(${g.length})</span></h2><span class="small muted">${fmtMoney(g.reduce((a, r) => a + (+r.ValueKWD || 0), 0))} KWD</span></div><div class="list">${g.slice(0, lim).map(r => itemHTML(t, r)).join('')}</div>`; }).join('');
+    } else res.innerHTML = `<div class="small muted" style="margin-bottom:6px">${rows.length} record${rows.length > 1 ? 's' : ''}${rows.length > lim ? ` (showing ${lim}, refine search)` : ''}</div><div class="list">${rows.slice(0, lim).map(r => itemHTML(t, r)).join('')}</div>`;
+  };
+  const save = () => LS.set('flt_' + t, st);
+  $('#q').oninput = (e) => { st.q = e.target.value; save(); draw(); };
+  if ($('#f')) $('#f').onchange = (e) => { st.f = e.target.value; save(); draw(); };
+  $('#sort').onchange = (e) => { st.sort = e.target.value; save(); draw(); };
+  if ($('#arch')) $('#arch').onchange = (e) => { st.arch = e.target.checked; save(); draw(); };
+  if ($('#grp')) $('#grp').onchange = (e) => { st.group = e.target.checked; save(); draw(); };
+  draw();
+}
+function sortOptions(s) {
+  const o = [['', 'Default order']]; const add = (k, l) => s.fmap[k] && o.push([k, l + ' ↑'], ['-' + k, l + ' ↓']);
+  add(s.title, s.fmap[s.title].label); ['ClosingDate', 'NextActionDate', 'Date', 'ValueKWD', 'Updated', 'AwardDate', 'LastContact', 'Priority', 'Status'].forEach(k => s.fmap[k] && add(k, s.fmap[k].label));
+  return o;
+}
+
+/* ===================== Record view ===================== */
+function fieldValueHTML(f, v, r) {
+  if (v === '' || v === null || v === undefined) return '';
+  switch (f.t) {
+    case 'date': return esc(fmtDate(v)) + (f.k.includes('Next') || f.k === 'ClosingDate' ? ` <span class="muted small">(${esc(dueText(v))})</span>` : '');
+    case 'money': return esc(fmtMoney(v)) + ' KWD';
+    case 'pct': return esc(v) + '%';
+    case 'email': return `<a href="mailto:${esc(v)}">${esc(v)}</a>`;
+    case 'phone': return phoneLinks(v);
+    case 'url': return /^https?:/i.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(v);
+    case 'ref': return `<a href="#/r/${f.ref}/${encodeURIComponent(v)}">${esc(C.labelOf(S.model, f.ref, v))}</a> <span class="muted small">${esc(v)}</span>`;
+    case 'refs': return C.splitIds(v).map(id => `<a href="#/r/${f.ref}/${encodeURIComponent(id)}">${esc(C.labelOf(S.model, f.ref, id))}</a>`).join(', ');
+    case 'multi': return deptBadge(v);
+    default: return esc(v);
+  }
+}
+const RELATED = {
+  Accounts: (id) => [['Contacts', r => r.AccountID === id, { AccountID: id }], ['Opportunities', r => r.ClientID === id, { ClientID: id }], ['Interactions', r => r.AccountID === id, { AccountID: id }], ['Contracts', r => r.ClientID === id, { ClientID: id }], ['Prequal', r => r.AccountID === id, { AccountID: id }], ['MarketIntel', r => r.AwardedAccountID === id, null]],
+  Contacts: (id, r) => [['Interactions', a => C.splitIds(a.ContactIDs).includes(id), { AccountID: r.AccountID, ContactIDs: id }]],
+  Opportunities: (id, r) => [['Items', x => x.OppID === id, { OppID: id }], ['SupplierQuotes', x => x.OppID === id, { OppID: id }], ['Interactions', x => x.OppID === id, { OppID: id, AccountID: r.ClientID, Department: r.Department }], ['Contracts', x => x.OppID === id, { OppID: id, ClientID: r.ClientID, Department: r.Department, Title: r.Title, ValueKWD: r.ValueKWD, CostKWD: r.CostKWD }]],
+  Principals: (id) => [['SupplierQuotes', x => x.PrincipalID === id, { PrincipalID: id }], ['Items', x => x.PrincipalID === id, null], ['Contracts', x => x.PrincipalID === id, null], ['Interactions', x => x.PrincipalID === id, { PrincipalID: id }]],
+  Contracts: (id, r) => [['Interactions', x => x.OppID && x.OppID === r.OppID, { OppID: r.OppID, AccountID: r.ClientID }]],
+};
+function renderRecord(app, t, id) {
+  const s = sch(t); const r = s.idKey ? get(t, id) : tb(t).find(x => x[s.title] === id);
+  if (!r) { app.innerHTML = `<div class="empty">Record ${esc(id)} not found.</div>`; return; }
+  const filled = s.fields.filter(f => !['id'].includes(f.t) && r[f.k] !== '' && r[f.k] !== null && r[f.k] !== undefined && !(f.t === 'text' && f.calc && ['AccountName', 'ClientName', 'PrincipalName', 'ContactNames'].includes(f.k)));
+  let extra = '';
+  if (t === 'Opportunities') {
+    extra = `<div class="row" style="margin:8px 0">
+      ${!r.OfferRef ? `<button class="btn sm" id="bRef">Assign offer ref</button>` : ''}
+      ${['RFQ Received', 'Sourcing', 'Pricing', 'Lead'].includes(r.Stage) ? `<button class="btn sm" id="bSub">Mark submitted</button>` : ''}
+      ${r.Stage !== 'Won' ? `<button class="btn sm" id="bWon">🏆 Won → create order</button>` : ''}
+      ${!C.CLOSED_STAGES.includes(r.Stage) ? `<button class="btn sm danger" id="bLost">Lost / no bid</button>` : ''}
+      ${r.Archived === 'Yes' ? `<button class="btn sm" id="bUnarch">Unarchive</button>` : `<button class="btn sm" id="bArch">Archive</button>`}
+    </div>`;
+  }
+  const rel = (RELATED[t] ? RELATED[t](id, r) : []).map(([rt, fn, pre]) => {
+    const rows = tb(rt).filter(fn); const rs = sch(rt);
+    let body = rows.slice(0, 50).map(x => itemHTML(rt, x)).join('') || `<div class="small muted">None yet.</div>`;
+    if (rt === 'Items' && rows.length) body = itemsTable(rows) ;
+    return `<div class="sec-h"><h2>${rs.icon} ${esc(rs.label)} <span class="muted">(${rows.length})</span></h2>${pre ? `<a class="btn sm" href="#/e/${rt}/new?${encodeURIComponent(JSON.stringify(pre))}">+ Add</a>` : ''}</div><div class="list">${body}</div>`;
+  }).join('');
+  app.innerHTML = `<div class="small"><a href="#/t/${t}">← ${esc(s.label)}</a></div>
+    <h1 dir="auto">${s.icon} ${esc(r[s.title] || '(untitled)')}</h1>
+    <div style="margin-top:-6px">${s.idKey ? `<span class="badge">${esc(r[s.idKey])}</span>` : ''}${deptBadge(r.Department || r.Departments)}${t === 'Opportunities' ? stageBadge(r.Stage) : ''}${r.Status ? `<span class="badge">${esc(r.Status)}</span>` : ''}</div>
+    ${extra}
+    <div class="card"><div class="fields">${filled.map(f => `<div class="f ${f.t === 'long' ? 'wide' : ''}"><div class="k">${esc(f.label)}</div><div class="v" dir="auto">${fieldValueHTML(f, r[f.k], r)}</div></div>`).join('')}</div></div>
+    ${rel}
+    ${s.readonly ? '' : `<div class="sticky-actions">${['Items', 'SupplierQuotes', 'Interactions', 'MarketIntel', 'References', 'FX'].includes(t) ? `<button class="btn danger" id="bDel">Delete</button>` : ''}<a class="btn" href="#/e/${t}/new?${encodeURIComponent(JSON.stringify(dupeOf(t, r)))}">Duplicate</a><a class="btn pri" href="#/e/${t}/${encodeURIComponent(id)}">✏️ Edit</a></div>`}`;
+  const on = (sel, fn) => { const b = $(sel); if (b) b.onclick = fn; };
+  on('#bRef', () => { C.updateRecord(S.model, t, r, { OfferRef: C.suggestOfferRef(S.model, r.Department) }); changed(); route(); });
+  on('#bSub', () => { C.updateRecord(S.model, t, r, { Stage: 'Submitted', SubmittedDate: today(), OfferRef: r.OfferRef || C.suggestOfferRef(S.model, r.Department) }); changed(); route(); });
+  on('#bWon', () => { C.updateRecord(S.model, t, r, { Stage: 'Won', Archived: 'No' }); changed(); location.hash = '#/e/Contracts/new?' + encodeURIComponent(JSON.stringify({ OppID: r.OppID, ClientID: r.ClientID, Department: r.Department, Title: r.Title, ValueKWD: r.ValueKWD, CostKWD: r.CostKWD, AwardDate: today(), Status: 'Awarded' })); });
+  on('#bLost', () => { const why = prompt('Lost or no bid? Type a short reason (start with "no bid:" for a no-bid).'); if (why === null) return; const nb = /^no ?bid/i.test(why); C.updateRecord(S.model, t, r, { Stage: nb ? 'No Bid' : 'Lost', LostReason: why.replace(/^no ?bid:?\s*/i, '') }); changed(); route(); });
+  on('#bArch', () => { C.updateRecord(S.model, t, r, { Archived: 'Yes' }); changed(); route(); });
+  on('#bUnarch', () => { C.updateRecord(S.model, t, r, { Archived: 'No' }); changed(); route(); });
+  on('#bDel', () => { if (!confirm('Delete this ' + s.singular.toLowerCase() + '? (It stays in OneDrive version history.)')) return; const arr = tb(t); arr.splice(arr.indexOf(r), 1); C.addLog(S.model, 'App', t, id, 'Delete', r[s.title]); changed(); history.back(); });
+}
+function dupeOf(t, r) { const s = sch(t); const o = {}; s.fields.forEach(f => { if (!f.calc && f.t !== 'id' && r[f.k] !== '') o[f.k] = r[f.k]; }); delete o.Notes; return o; }
+function itemsTable(rows) {
+  const tot = rows.reduce((a, r) => a + (+r.TotalSellKWD || 0), 0), cost = rows.reduce((a, r) => a + (+r.TotalCostKWD || 0), 0);
+  return `<div class="card" style="padding:8px;overflow-x:auto"><table class="mini"><tr><th>#</th><th>Item</th><th>Qty</th><th>Principal</th><th class="n">Unit cost KWD</th><th class="n">Unit sell</th><th class="n">Total</th></tr>
+    ${rows.map(r => `<tr data-go="#/r/Items/${r.ItemID}" style="cursor:pointer"><td>${esc(r.Line)}</td><td dir="auto">${esc(r.Description)}<div class="small muted">${esc(r.Spec || '')}</div></td><td>${esc(r.Qty)} ${esc(r.UoM)}</td><td>${esc(r.PrincipalName || '')}</td><td class="n">${fmtMoney(r.UnitCostKWD)}</td><td class="n">${fmtMoney(r.UnitSellKWD)}</td><td class="n">${fmtMoney(r.TotalSellKWD)}</td></tr>`).join('')}
+    <tr><td></td><td colspan="5"><b>Total</b>${cost ? ` <span class="small muted">cost ${fmtMoney(cost)} · margin ${tot ? Math.round((tot - cost) / tot * 1000) / 10 : 0}%</span>` : ''}</td><td class="n"><b>${fmtMoney(tot)}</b></td></tr></table></div>`;
+}
+
+/* ===================== Add menu ===================== */
+function renderAdd(app) {
+  const opts = [['Interactions', 'Log a visit, call or meeting'], ['Opportunities', 'New RFQ, tender or project lead'], ['Contacts', 'New contact person'], ['Accounts', 'New company (client, contractor, consultant)'], ['Principals', 'New principal / manufacturer'], ['Contracts', 'New order / contract won'], ['Prequal', 'New vendor registration / prequal'], ['References', 'Past project for the track record'], ['MarketIntel', 'Tender / award intel']];
+  app.innerHTML = `<h1>Add</h1><div class="list">${opts.map(([t, d]) => `<div class="item" data-go="#/e/${t}/new"><div style="font-size:22px">${sch(t).icon}</div><div class="main"><div class="t">${esc(sch(t).singular)}</div><div class="s">${esc(d)}</div></div></div>`).join('')}
+    <div class="item" data-go="#/brain"><div style="font-size:22px">🧠</div><div class="main"><div class="t">Brain dump</div><div class="s">Apply a change set from Claude (messy notes → CRM)</div></div></div></div>`;
+}
+function renderMore(app) {
+  app.innerHTML = `<h1>More</h1><div class="list">${NAV.filter(n => !n.grp && n.h !== '#/home').map(n => `<div class="item" data-go="${n.h}"><div style="font-size:20px">${n.i}</div><div class="main"><div class="t">${n.l}</div></div></div>`).join('')}
+  <div class="item" data-go="#/t/FX"><div style="font-size:20px">💱</div><div class="main"><div class="t">FX rates</div></div></div>
+  <div class="item" data-go="#/lists"><div style="font-size:20px">🗂️</div><div class="main"><div class="t">Dropdown lists</div></div></div>
+  <div class="item" data-go="#/t/Log"><div style="font-size:20px">🧾</div><div class="main"><div class="t">Change log</div></div></div></div>`;
+}
+
+/* ===================== Edit form ===================== */
+function refOptions(ref) {
+  const s = sch(ref); let rows = tb(ref);
+  if (s.fmap.Active) rows = rows.filter(r => r.Active !== 'No');
+  if (ref === 'Opportunities') rows = rows.filter(r => r.Archived !== 'Yes');
+  return rows.map(r => { const extra = ref === 'Contacts' ? ' — ' + (r.AccountName || '') : ref === 'Opportunities' ? ' — ' + (r.ClientRef || r.ClientName || '') : ''; return { id: r[s.idKey], label: (r[s.title] || '') + extra }; });
+}
+function inputHTML(f, v, t) {
+  const id = 'f_' + f.k; const L = S.model.lists[f.list] || [];
+  if (f.t === 'long') return `<textarea class="inp" id="${id}" dir="auto">${esc(v)}</textarea>`;
+  if (f.t === 'date') return `<input type="date" class="inp" id="${id}" value="${esc(v)}">`;
+  if (['num', 'money', 'pct'].includes(f.t)) return `<input type="number" step="any" inputmode="decimal" class="inp" id="${id}" value="${esc(v)}">`;
+  if (f.t === 'list') return `<select class="inp" id="${id}"><option value=""></option>${(L.includes(v) || !v ? L : L.concat([v])).map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  if (f.t === 'multi') { const cur = String(v || '').split(/;\s*/); return `<div class="chips" id="${id}">${L.map(o => `<label><input type="checkbox" value="${esc(o)}" ${cur.includes(o) ? 'checked' : ''}>${esc(o)}</label>`).join('')}</div>`; }
+  if (f.t === 'ref') {
+    const opts = refOptions(f.ref); const cur = v ? (opts.find(o => o.id === v) || { id: v, label: C.labelOf(S.model, f.ref, v) }) : null;
+    return `<input class="inp" id="${id}" list="dl_${f.k}" placeholder="Type to search${['Accounts', 'Principals'].includes(f.ref) ? ' (or type a new name)' : ''}…" value="${cur ? esc(cur.label + ' · ' + cur.id) : ''}" autocomplete="off"><datalist id="dl_${f.k}">${opts.map(o => `<option value="${esc(o.label + ' · ' + o.id)}">`).join('')}</datalist>`;
+  }
+  if (f.t === 'refs') {
+    const cur = C.splitIds(v);
+    return `<div id="${id}" class="chips" data-refs="${f.ref}">${cur.map(cid => `<label><input type="checkbox" value="${esc(cid)}" checked>${esc(C.labelOf(S.model, f.ref, cid))}</label>`).join('')}</div>
+      <input class="inp" style="margin-top:6px" id="${id}_add" list="dl_${f.k}" placeholder="Add a contact… (or type a new name)" autocomplete="off"><datalist id="dl_${f.k}">${refOptions(f.ref).map(o => `<option value="${esc(o.label + ' · ' + o.id)}">`).join('')}</datalist>`;
+  }
+  const type = f.t === 'email' ? 'email' : f.t === 'phone' ? 'tel' : f.t === 'url' ? 'url' : 'text';
+  return `<input type="${type}" class="inp" id="${id}" value="${esc(v)}" dir="auto">`;
+}
+const FORM_HIDE = { Interactions: ['Status'], Opportunities: ['LegacyRef'] };
+function renderEdit(app, t, idRaw) {
+  const s = sch(t); const raw = String(idRaw || 'new'); const qi = raw.indexOf('?'); const id = qi < 0 ? raw : raw.slice(0, qi); const q = qi < 0 ? '' : raw.slice(qi + 1);
+  const isNew = id === 'new'; let r = isNew ? {} : (s.idKey ? get(t, id) : tb(t).find(x => x[s.title] === id));
+  if (!r) { app.innerHTML = '<div class="empty">Not found.</div>'; return; }
+  let pre = {}; try { if (q) pre = JSON.parse(q); } catch (e) { try { pre = JSON.parse(decodeURIComponent(q)); } catch (e2) {} }
+  if (isNew) {
+    const d = { Date: today(), By: 'Abdullah', Owner: 'Abdullah', Type: t === 'Interactions' ? 'Office Visit' : t === 'Opportunities' ? 'RFQ' : '', Stage: 'RFQ Received', Status: t === 'SupplierQuotes' ? 'Sent' : t === 'Contracts' ? 'Awarded' : t === 'Prequal' ? 'In Progress' : '', Currency: 'KWD', ReceivedDate: t === 'Opportunities' ? today() : '', SentDate: t === 'SupplierQuotes' ? today() : '', Relationship: 'New', Priority: t === 'Accounts' ? 'B - Target' : '' };
+    if (S.dept !== 'All') { d.Department = S.dept; d.Departments = S.dept; }
+    if (t === 'Items' && pre.OppID) d.Line = tb('Items').filter(i => i.OppID === pre.OppID).length + 1;
+    r = Object.assign({}, d, pre);
+  }
+  const hide = FORM_HIDE[t] || [];
+  const fields = s.fields.filter(f => f.t !== 'id' && !f.calc && !hide.includes(f.k) && !(t === 'Interactions' && f.k === 'Status' && isNew));
+  app.innerHTML = `<div class="small"><a href="javascript:history.back()">← Back</a></div>
+    <h1>${isNew ? 'New ' + esc(s.singular.toLowerCase()) : 'Edit ' + esc(r[s.title] || '')}</h1>
+    <div class="card"><div class="form">${fields.map(f => `<div class="${['long', 'multi', 'refs'].includes(f.t) || f.k === s.title ? 'wide' : ''}"><label for="f_${f.k}">${esc(f.label)}${f.req ? ' <span class="req">*</span>' : ''}</label>${inputHTML(f, r[f.k] ?? '', t)}</div>`).join('')}
+    ${t === 'Interactions' && !isNew ? `<div><label>Status</label>${inputHTML(s.fmap.Status, r.Status, t)}</div>` : ''}</div></div>
+    <div class="sticky-actions"><button class="btn" onclick="history.back()">Cancel</button><button class="btn pri" id="bSave">💾 Save</button></div>`;
+  // refs adder
+  app.querySelectorAll('[data-refs]').forEach(box => {
+    const inp = $('#' + box.id + '_add');
+    inp.addEventListener('change', () => {
+      let val = inp.value.trim(); if (!val) return; let cid = (val.match(/· ([A-Z]+-\d+)$/) || [])[1];
+      if (!cid) { // create new contact under the chosen account
+        const accId = resolveRef(sch(t).fmap.AccountID ? 'Accounts' : null, $('#f_AccountID') && $('#f_AccountID').value);
+        if (!accId) { toast('Pick or type the account first, then add the new contact.'); return; }
+        const c = C.insertRecord(S.model, 'Contacts', { FullName: val, AccountID: accId }, 'App'); cid = c.ContactID; changed(); toast('New contact created: ' + val);
+      }
+      box.insertAdjacentHTML('beforeend', `<label><input type="checkbox" value="${esc(cid)}" checked>${esc(C.labelOf(S.model, 'Contacts', cid))}</label>`); inp.value = '';
+    });
+  });
+  $('#bSave').onclick = () => {
+    const data = {};
+    for (const f of fields.concat(t === 'Interactions' && !isNew ? [s.fmap.Status] : [])) {
+      const el = $('#f_' + f.k); if (!el) continue;
+      if (f.t === 'multi') data[f.k] = [...el.querySelectorAll('input:checked')].map(x => x.value).join('; ');
+      else if (f.t === 'refs') { data[f.k] = [...el.querySelectorAll('input:checked')].map(x => x.value).join('; '); }
+      else if (f.t === 'ref') { const v = el.value.trim(); if (!v) { data[f.k] = ''; continue; } const rid = resolveRef(f.ref, v, true); if (rid === false) { toast('Pick a valid ' + f.label + ' from the list'); el.focus(); return; } data[f.k] = rid; }
+      else data[f.k] = el.value;
+    }
+    const missing = fields.filter(f => f.req && C.isBlank(data[f.k]));
+    if (missing.length) { toast('Required: ' + missing.map(f => f.label).join(', ')); return; }
+    let rec;
+    if (isNew) rec = C.insertRecord(S.model, t, data, 'App');
+    else { C.updateRecord(S.model, t, r, data, 'App'); rec = r; }
+    if (t === 'Interactions') { // keep status in sync with next action; set contact follow-ups
+      if (isNew) rec.Status = rec.NextAction ? 'Open' : 'Done';
+      if (rec.AccountID) { const a = get('Accounts', rec.AccountID); if (a && ['New', 'Cold', ''].includes(a.Relationship || '')) a.Relationship = 'Warm'; }
+    }
+    if (t === 'Opportunities' && rec.Stage === 'Submitted' && !rec.SubmittedDate) rec.SubmittedDate = today();
+    changed(); toast('Saved');
+    const rid = s.idKey ? rec[s.idKey] : rec[s.title];
+    history.replaceState(null, '', '#/r/' + t + '/' + encodeURIComponent(rid)); route();
+  };
+}
+function resolveRef(ref, v, allowCreate) {
+  if (!ref || !v) return '';
+  const m = v.match(/· ([A-Z]+-\d+)$/); if (m && get(ref, m[1])) return m[1];
+  if (get(ref, v.trim().toUpperCase())) return v.trim().toUpperCase();
+  const s = sch(ref); const exact = tb(ref).filter(r => C.norm(r[s.title]) === C.norm(v));
+  if (exact.length === 1) return exact[0][s.idKey];
+  if (allowCreate && ['Accounts', 'Principals'].includes(ref)) {
+    if (!confirm(`Create new ${s.singular.toLowerCase()} "${v}"?`)) return false;
+    return C.insertRecord(S.model, ref, { [s.title]: v }, 'App')[s.idKey];
+  }
+  return false;
+}
+
+/* ===================== Brain dump ===================== */
+function renderBrain(app) {
+  app.innerHTML = `<h1>🧠 Brain dump</h1>
+  <div class="card"><b>How it works</b>
+    <ol class="small" style="padding-left:18px;margin:6px 0">
+      <li>Dump your messy visit notes, WhatsApp text, RFQ emails or plans to Claude in the <b>Al-Maamoun</b> project.</li>
+      <li>For best matching, tap <b>Copy CRM snapshot</b> and paste it to Claude with your notes, so it reuses existing IDs.</li>
+      <li>Claude replies with a <code>crm_changeset</code> JSON block. Copy it and paste it below.</li>
+      <li>Preview what will change, untick anything wrong, then apply. Every change is written to the Change log.</li>
+    </ol>
+    <div class="row"><button class="btn navy" id="bSnap">📋 Copy CRM snapshot</button></div>
+  </div>
+  <div class="card"><label class="small"><b>Paste change set</b></label>
+    <textarea class="inp" id="cs" style="min-height:160px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px" placeholder='{"crm_changeset":1,"ops":[...]}'></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="bPrev">Preview changes</button><button class="btn" id="bPaste">Paste from clipboard</button></div>
+  </div><div id="plan"></div>`;
+  $('#bSnap').onclick = async () => { const txt = C.snapshot(S.model); try { await navigator.clipboard.writeText(txt); toast('Snapshot copied (' + Math.round(txt.length / 1000) + 'k chars)'); } catch (e) { $('#cs').value = txt; toast('Copy failed; snapshot placed in the box. Copy it manually.'); } };
+  $('#bPaste').onclick = async () => { try { $('#cs').value = await navigator.clipboard.readText(); } catch (e) { toast('Clipboard blocked; long-press the box and paste.'); } };
+  let parsed = null;
+  $('#bPrev').onclick = () => {
+    try { const raw = $('#cs').value.trim(); const js = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1); parsed = JSON.parse(js); }
+    catch (e) { $('#plan').innerHTML = `<div class="card" style="color:var(--red)">Couldn't read JSON: ${esc(e.message)}</div>`; return; }
+    drawPlan();
+  };
+  function drawPlan(keep) {
+    let p; try { p = C.planChangeset(S.model, parsed); } catch (e) { $('#plan').innerHTML = `<div class="card" style="color:var(--red)">${esc(e.message)}</div>`; return; }
+    const lbl = { insert: 'NEW', update: 'UPDATE', 'no change': 'NO CHANGE' };
+    $('#plan').innerHTML = `<div class="sec-h"><h2>Preview · ${esc(p.source)}</h2><span class="small muted">${p.plan.length} ops · ${p.errors} errors</span></div>
+      <div class="plan">${p.plan.map(x => `<div class="op ${x.status === 'error' ? 'error' : x.action === 'no change' ? 'nochange' : x.action}">
+        <label class="row" style="gap:6px"><input type="checkbox" data-op="${x.i}" ${x.status === 'error' || x.action === 'no change' ? '' : 'checked'} ${x.status === 'error' ? 'disabled' : ''}>
+        <b>${x.status === 'error' ? 'ERROR' : lbl[x.action] || x.action}</b> <span class="badge">${esc(sch(x.table) ? sch(x.table).singular : x.table)}</span> ${esc(x.id)} <span dir="auto">${esc(x.title)}</span></label>
+        ${x.error ? `<div class="ch" style="color:var(--red)">${esc(x.error)}</div>` : ''}${x.warn ? `<div class="ch" style="color:var(--amber)">${esc(x.warn)}</div>` : ''}
+        ${x.changes.filter(c => !['Created', 'Updated'].includes(c.field)).map(c => `<div class="ch" dir="auto">• <b>${esc(c.field.replace('+', ''))}</b>: ${c.from !== '' && c.from !== undefined && x.action === 'update' ? `<s>${esc(String(c.from).slice(0, 80))}</s> → ` : ''}${esc(String(c.to).slice(0, 200))}${refLabel(x.table, c.field, c.to)}</div>`).join('')}
+      </div>`).join('')}</div>
+      <div class="sticky-actions"><button class="btn pri" id="bApply" ${p.plan.some(x => x.status !== 'error') ? '' : 'disabled'}>Apply selected</button></div>`;
+    $('#bApply').onclick = () => {
+      const noChange = p.plan.filter(x => x.action === 'no change').map(x => x.i); // keep: they only resolve @keys
+      const keepOps = [...document.querySelectorAll('[data-op]')].filter(c => c.checked).map(c => +c.dataset.op).concat(noChange);
+      const sub = Object.assign({}, parsed, { ops: parsed.ops.filter((_, i) => keepOps.includes(i)) });
+      const p2 = C.planChangeset(S.model, sub);
+      if (p2.errors) { toast('Some selected ops now fail (they depended on unticked ones). Review and retry.', 5000); parsed = sub; drawPlan(); return; }
+      S.model = p2.result; C.addLog(S.model, 'Brain dump', 'All', '', 'Changeset', `${p2.source}: ${p2.plan.length} ops applied`);
+      changed(); toast(`Applied ${p2.plan.length} changes ✓`); $('#cs').value = ''; $('#plan').innerHTML = `<div class="card">✅ Applied ${p2.plan.length} changes. ${p2.plan.filter(x => x.action === 'insert').map(x => `<a href="#/r/${x.table}/${x.id}">${esc(x.id)}</a>`).join(' ')}</div>`;
+    };
+  }
+}
+
+function refLabel(t, field, v) {
+  const f = sch(t) && sch(t).fmap[String(field).replace('+', '')]; if (!f || !v) return '';
+  if (f.t === 'ref') { const r = get(f.ref, v); return r ? ` <span class="muted">(${esc(r[sch(f.ref).title])})</span>` : ' <span class="muted">(new)</span>'; }
+  if (f.t === 'refs') return ` <span class="muted">(${esc(C.splitIds(v).map(i => { const r = get(f.ref, i); return r ? r[sch(f.ref).title] : 'new'; }).join(', '))})</span>`;
+  return '';
+}
+/* ===================== Settings & lists ===================== */
+function renderSettings(app) {
+  const acct = S.account || (msal && msal.getAllAccounts()[0]);
+  app.innerHTML = `<h1>⚙️ Settings</h1>
+  <div class="card"><b>Storage</b><p class="small muted">Mode: <b>${S.mode === 'onedrive' ? 'OneDrive sync' : S.mode === 'local' ? 'Local file (download to save)' : 'not connected'}</b>${acct ? ' · signed in as ' + esc(acct.username) : ''}</p>
+    <div class="row">
+      ${S.mode === 'onedrive' ? `<button class="btn" id="bReload">↻ Reload from OneDrive</button><button class="btn" id="bSaveNow">Save now</button>` : ''}
+      ${S.model ? `<button class="btn" id="bDl">⬇️ Download .xlsx copy</button>` : ''}
+      ${S.model && S.mode === 'local' && S.clientId ? `<button class="btn pri" id="bPush">☁️ Move this file to OneDrive</button>` : ''}
+      <button class="btn" id="bOpen">📂 Open a local .xlsx</button>
+      ${acct ? `<button class="btn danger" id="bOut">Sign out</button>` : ''}
+    </div>${S.lastError ? `<p class="small" style="color:var(--red)">Last error: ${esc(S.lastError)}</p>` : ''}</div>
+  <div class="card"><b>Microsoft connection</b>
+    <div class="form" style="margin-top:8px">
+      <div class="wide"><label>Microsoft app (client) ID</label><input class="inp" id="sCid" value="${esc(S.clientId)}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
+      <div class="wide"><label>OneDrive file path</label><input class="inp" id="sPath" value="${esc(S.path)}"></div>
+    </div>
+    <p class="small muted">Redirect URI to register in Azure (Single-page application): <code>${esc(location.origin + location.pathname)}</code></p>
+    <div class="row"><button class="btn pri" id="bSet">Save settings</button>${S.clientId ? `<button class="btn" id="bConn">Sign in & connect OneDrive</button>` : ''}</div></div>
+  <div class="card"><b>Data</b><div class="row" style="margin-top:6px"><a class="btn" href="#/lists">🗂️ Edit dropdown lists</a><a class="btn" href="#/t/FX">💱 FX rates</a><a class="btn" href="#/t/Log">🧾 Change log</a></div>
+    <p class="small muted">CRM core v${C.VERSION}. Data lives only in your Excel file; this page stores nothing on any server.</p></div>`;
+  const on = (sel, fn) => { const b = $(sel); if (b) b.onclick = fn; };
+  on('#bReload', () => { if (S.dirty && !confirm('Discard unsaved changes and reload?')) return; connectOneDrive(); });
+  on('#bSaveNow', saveNow); on('#bDl', downloadXlsx); on('#bOpen', () => $('#fileInput').click());
+  on('#bOut', async () => { await msalInit(); const a = msal && (msal.getActiveAccount() || msal.getAllAccounts()[0]); LS.set('mode', ''); msal && msal.logoutRedirect({ account: a }); });
+  on('#bSet', () => { const cid = $('#sCid').value.trim(); const changedCid = cid !== S.clientId; S.clientId = cid; S.path = $('#sPath').value.trim() || DEFAULTS.path; LS.set('clientId', S.clientId); LS.set('path', S.path); if (changedCid) msal = null; toast('Settings saved'); route(); });
+  on('#bConn', () => { S.mode = 'onedrive'; LS.set('mode', 'onedrive'); S.item = null; connectOneDrive(); });
+  on('#bPush', async () => { try { S.mode = 'onedrive'; LS.set('mode', 'onedrive'); const ex = await graph(pathUrl()); if (ex.ok) { if (!confirm('A file already exists at ' + S.path + '. Replace it with this one? (OneDrive keeps the old version.)')) return; S.item = await ex.json(); S.eTag = S.item.eTag; } else S.item = null; await odSave(!S.item); setPill('Saved ✓', 'ok'); toast('Now syncing with OneDrive ✓'); route(); } catch (e) { if (!/Redirecting/.test(e.message)) toast(e.message, 5000); } });
+}
+function renderLists(app) {
+  const names = Object.keys(S.model.lists); const sel = LS.get('listSel', names[0]);
+  app.innerHTML = `<div class="small"><a href="#/settings">← Settings</a></div><h1>🗂️ Dropdown lists</h1>
+    <div class="card"><select class="inp" id="ln">${names.map(n => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <p class="small muted">One value per line. Renaming a value does not rename it in existing records.</p>
+    <textarea class="inp" id="lv" style="min-height:240px">${esc((S.model.lists[sel] || []).join('\n'))}</textarea>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="bL">Save list</button></div></div>`;
+  $('#ln').onchange = (e) => { LS.set('listSel', e.target.value); route(); };
+  $('#bL').onclick = () => { const n = $('#ln').value; S.model.lists[n] = $('#lv').value.split('\n').map(x => x.trim()).filter(Boolean); C.addLog(S.model, 'App', 'Lists', n, 'Update', 'List edited'); changed(); toast('List saved'); };
+}
+
+/* ===================== Boot ===================== */
+(async function boot() {
+  renderChrome();
+  if (!window.ExcelJS) { $('#app').innerHTML = '<div class="card">Could not load the Excel library. Check your internet connection and reload.</div>'; return; }
+  if (S.mode === 'onedrive' && S.clientId && window.msal) {
+    try {
+      const app = await msalInit();
+      const res = await app.handleRedirectPromise(); if (res && res.account) app.setActiveAccount(res.account);
+      if (app.getAllAccounts().length) return connectOneDrive();
+    } catch (e) { console.error(e); return renderStart($('#app'), '⚠️ Sign-in problem: ' + esc(e.message)); }
+  } else if (S.clientId && window.msal) { try { await msalInit(); } catch (e) {} }
+  route();
+})();
+</script>
+</body>
+</html>
