@@ -337,7 +337,11 @@
       const f = T[table].fmap[k];
       if (f && (f.t === 'id' || f.t === 'ref')) return String(have || '').toUpperCase() === String(want).toUpperCase();
       if (k === 'Name' && T[table].fmap.ShortName && acronymMatch(r, want)) return true;
-      if (['Name', 'FullName', 'ClientName', 'AccountName', 'Authority', 'PrincipalName', 'ShortName', 'ProjectName'].includes(k)) {
+      if (k === 'FullName' || k === 'ContactName') { // people: exact match only (ignoring case, spaces, punctuation)
+        const ca = String(have || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, ''), cb = String(want || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
+        return !!ca && ca === cb;
+      }
+      if (['Name', 'ClientName', 'AccountName', 'Authority', 'PrincipalName', 'ShortName', 'ProjectName'].includes(k)) {
         const ca = String(have || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, ''), cb = String(want || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
         if (ca && ca === cb) return true;
         const a = normName(have), b = normName(want); if (!a || !b) return false;
@@ -378,6 +382,11 @@
           item.action = ch.length ? 'update' : 'no change';
           item.changes = ch.map(k => ({ field: k, from: before[k], to: row[k] }));
         } else {
+          if (op.table === 'Contacts' && match.FullName) {
+            const first = norm(match.FullName).split(' ').filter(w => !['eng', 'mr', 'dr', 'ms', 'mrs'].includes(w))[0];
+            const sim = first ? work.tables.Contacts.filter(c => norm(c.FullName).split(' ').includes(first)) : [];
+            if (sim.length) item.warn = (item.warn ? item.warn + ' · ' : '') + 'Similar existing contact: ' + sim.slice(0, 3).map(c => c.ContactID + ' ' + c.FullName + (c.AccountName ? ' (' + c.AccountName + ')' : '')).join(', ') + '. Creating a new one; untick if it is the same person.';
+          }
           const ins = Object.assign({}, match, data);
           s.fields.filter(f => f.req && f.t !== 'id' && isBlank(ins[f.k])).forEach(f => { if (!(op.table === 'Opportunities' && f.k === 'Stage')) throw new Error('Missing required field ' + f.k); });
           if (op.table === 'Opportunities' && isBlank(ins.Stage)) ins.Stage = 'RFQ Received';
