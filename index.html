@@ -320,7 +320,7 @@ $('#fileInput').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
   try {
     const m = await C.readWorkbook(ExcelJS, await f.arrayBuffer());
-    if (S.model && S.mode === 'onedrive' && S.pendingUpload) { S.model = m; S.pendingUpload = false; await odSave(!S.item); toast('Uploaded to OneDrive ✓'); setPill('Saved ✓', 'ok'); route(); return; }
+    if (S.mode === 'onedrive' && S.pendingUpload) { S.model = m; S.pendingUpload = false; await odSave(!S.item); toast('Uploaded to OneDrive ✓'); setPill('Saved ✓', 'ok'); location.hash = '#/home'; route(); return; }
     S.model = m; S.mode = 'local'; LS.set('mode', 'local'); S.localName = f.name; S.dirty = false; setPill('Local file', 'warn');
     location.hash = '#/home'; route();
   } catch (err) { toast('Could not read that file: ' + err.message, 5000); }
@@ -333,8 +333,8 @@ async function connectOneDrive() {
       app.innerHTML = `<div class="login"><div class="card" style="text-align:left"><b>No CRM file at</b> <code>${esc(S.path)}</code>
         <p class="small muted">Upload your <code>AlMaamoun_CRM.xlsx</code> (it holds your imported 2025 data) and the app will place it there, or start an empty CRM.</p>
         <div class="row"><button class="btn pri" id="bUp">Upload my .xlsx to OneDrive</button><button class="btn" id="bNew">Start empty CRM</button><a class="btn" href="#/settings">Change path</a></div></div></div>`;
-      $('#bUp').onclick = () => { S.model = C.emptyModel(); S.pendingUpload = true; S.item = null; $('#fileInput').click(); };
-      $('#bNew').onclick = async () => { S.model = C.emptyModel(); S.item = null; await odSave(true); toast('Created ✓'); route(); };
+      $('#bUp').onclick = () => { S.pendingUpload = true; S.item = null; $('#fileInput').click(); };
+      $('#bNew').onclick = async () => { if (!confirm('Create an EMPTY CRM file? (Use Upload if you have AlMaamoun_CRM.xlsx.)')) return; S.model = C.emptyModel(); S.item = null; await odSave(true); toast('Created ✓'); route(); };
       return;
     }
     route();
