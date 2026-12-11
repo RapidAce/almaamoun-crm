@@ -27,7 +27,13 @@ App: https://rapidace.github.io/almaamoun-crm/
 
 Rules: keep sheet names and header cells as they are. IDs (ACC-0001, OPP-0001…) link records together.
 
-## One-time setup (about 10 minutes)
+## Status (11 Dec 2026): live
+- App: https://rapidace.github.io/almaamoun-crm/ (repo RapidAce/almaamoun-crm, GitHub Pages from main)
+- Azure app "Al-Maamoun CRM": client ID `25c9cc85-d754-4324-a288-fac26b8636d0`, Default Directory of aa.selim@outlook.com, SPA redirect = app URL
+- Data: OneDrive (aa.selim@outlook.com) → `Al-Maamoun CRM/AlMaamoun_CRM.xlsx`
+- New device: open the app link → Sign in with Microsoft (aa.selim@outlook.com) → Add to Home Screen. The app ID is built in.
+
+## One-time setup (reference)
 
 ### 1. Create the Microsoft app ID (free)
 1. Go to https://portal.azure.com and sign in with your personal Microsoft account.
