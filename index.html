@@ -278,8 +278,8 @@ window.addEventListener('hashchange', route);
 function route() {
   renderChrome();
   const app = $('#app');
-  if (!S.model) return renderStart(app);
   const h = (location.hash || '#/home').slice(2); const [view, a, b] = h.split('/').map(decodeURIComponent);
+  if (!S.model) return view === 'settings' ? renderSettings(app) : renderStart(app);
   window.scrollTo(0, 0);
   try {
     if (view === 'home' || view === '') return renderHome(app);
