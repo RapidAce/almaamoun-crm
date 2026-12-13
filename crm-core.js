@@ -370,6 +370,29 @@
         if (unknown.length) item.warn = 'Ignored unknown fields: ' + unknown.join(', ');
         Object.values(data).concat(Object.values(match)).forEach(v => { if (typeof v === 'string' && /(^|; )@\w/.test(v)) throw new Error('Unresolved reference ' + v); });
         let row = null;
+        if (op.op === 'delete') {
+          const m = findMatches(work, op.table, match);
+          if (m.length !== 1) throw new Error(m.length ? m.length + ' records match ' + JSON.stringify(match) + '; delete needs exactly one' : 'No record matches ' + JSON.stringify(match));
+          row = m[0]; const id = s.idKey ? row[s.idKey] : '';
+          // repoint references (merge) or refuse if still referenced
+          const target = op.reassignTo ? resolve(op.reassignTo) : '';
+          if (target && !byId(work, op.table, target)) throw new Error('reassignTo ' + target + ' not found');
+          let refs = 0;
+          if (id) SCHEMA.forEach(t2 => t2.fields.forEach(f => {
+            if (f.ref !== op.table) return;
+            work.tables[t2.name].forEach(r2 => {
+              if (f.t === 'ref' && r2[f.k] === id) { refs++; if (target) r2[f.k] = target; }
+              if (f.t === 'refs' && splitIds(r2[f.k]).includes(id)) { refs++; if (target) r2[f.k] = splitIds(r2[f.k]).map(x => x === id ? target : x).filter((x, i, a) => a.indexOf(x) === i).join('; '); }
+            });
+          }));
+          if (refs && !target) throw new Error(id + ' is linked from ' + refs + ' record(s). Add "reassignTo":"<kept ID>" to merge them into the record you keep.');
+          const arr = work.tables[op.table]; arr.splice(arr.indexOf(row), 1);
+          addLog(work, 'Brain dump', op.table, id, 'Delete', (row[s.title] || '') + (target ? ' (merged into ' + target + ', ' + refs + ' links moved)' : ''));
+          item.action = 'delete'; item.id = id; item.title = row[s.title] || '';
+          item.changes = target ? [{ field: 'merged into', from: '', to: target + ' (' + refs + ' links moved)' }] : [];
+          if (op.key) keyMap[op.key] = target || id;
+          plan.push(item); return;
+        }
         if (op.op === 'update' || op.op === 'upsert') {
           const m = findMatches(work, op.table, match);
           if (m.length > 1) throw new Error(m.length + ' records match ' + JSON.stringify(match) + ': ' + m.slice(0, 4).map(r => r[s.idKey] + ' ' + r[s.title]).join(' | '));

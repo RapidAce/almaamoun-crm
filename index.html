@@ -107,7 +107,7 @@ textarea.inp{min-height:84px;resize:vertical}
 .empty{color:var(--muted);text-align:center;padding:24px 10px;font-size:14px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .plan .op{border-left:4px solid var(--line);padding:8px 10px;background:#fff;border-radius:8px;margin-bottom:6px;font-size:13.5px}
-.plan .op.insert{border-left-color:var(--green)}.plan .op.update{border-left-color:var(--blue)}.plan .op.error{border-left-color:var(--red);background:#fef2f2}.plan .op.nochange{opacity:.6}
+.plan .op.insert{border-left-color:var(--green)}.plan .op.delete{border-left-color:var(--red);background:#fff7f7}.plan .op.update{border-left-color:var(--blue)}.plan .op.error{border-left-color:var(--red);background:#fef2f2}.plan .op.nochange{opacity:.6}
 .plan .ch{font-size:12.5px;color:#334155;margin-top:3px}
 .plan .ch s{color:#94a3b8}
 table.mini{width:100%;border-collapse:collapse;font-size:13px}
@@ -668,7 +668,7 @@ function renderBrain(app) {
   };
   function drawPlan(keep) {
     let p; try { p = C.planChangeset(S.model, parsed); } catch (e) { $('#plan').innerHTML = `<div class="card" style="color:var(--red)">${esc(e.message)}</div>`; return; }
-    const lbl = { insert: 'NEW', update: 'UPDATE', 'no change': 'NO CHANGE' };
+    const lbl = { insert: 'NEW', update: 'UPDATE', 'no change': 'NO CHANGE', delete: 'DELETE' };
     $('#plan').innerHTML = `<div class="sec-h"><h2>Preview · ${esc(p.source)}</h2><span class="small muted">${p.plan.length} ops · ${p.errors} errors</span></div>
       <div class="plan">${p.plan.map(x => `<div class="op ${x.status === 'error' ? 'error' : x.action === 'no change' ? 'nochange' : x.action}">
         <label class="row" style="gap:6px"><input type="checkbox" data-op="${x.i}" ${x.status === 'error' || x.action === 'no change' ? '' : 'checked'} ${x.status === 'error' ? 'disabled' : ''}>
