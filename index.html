@@ -15,6 +15,8 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231f3a5f'/><text x='50' y='66' font-size='46' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>AM</text></svg>">
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <script src="crm-core.js"></script>
 <style>
 :root{--navy:#1f3a5f;--navy2:#2b4c77;--teal:#0f766e;--teal2:#14b8a6;--bg:#f4f6f9;--card:#fff;--line:#e2e8f0;--text:#0f172a;--muted:#64748b;--red:#dc2626;--amber:#d97706;--green:#16a34a;--blue:#2563eb;--r:12px;--shadow:0 1px 2px rgba(15,23,42,.06),0 2px 8px rgba(15,23,42,.05)}
@@ -117,6 +119,12 @@ table.mini td.n{text-align:right;white-space:nowrap}
 .login{max-width:520px;margin:40px auto;text-align:center}
 .login .logo{width:70px;height:70px;border-radius:16px;background:var(--navy);color:#fff;font-weight:800;font-size:28px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
 .hide{display:none!important}
+.docbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.docbtn{border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:999px;padding:5px 11px;font-size:13px}
+.doc{background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px;line-height:1.55;overflow-x:auto}
+.doc h1{font-size:20px}.doc h2{font-size:17px;margin-top:22px}.doc h3{font-size:15px}
+.doc table{border-collapse:collapse;width:100%;font-size:13px;margin:10px 0}.doc th,.doc td{border:1px solid #e2e8f0;padding:6px 8px;vertical-align:top;text-align:left}.doc th{background:#f1f5f9}
+.doc a{word-break:break-word}
 code{background:#eef2f7;padding:1px 5px;border-radius:5px;font-size:12.5px}
 .loading{display:flex;align-items:center;justify-content:center;gap:10px;padding:60px 0;color:var(--muted)}
 .spin{width:18px;height:18px;border:3px solid #cbd5e1;border-top-color:var(--teal);border-radius:50%;animation:sp 0.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
@@ -208,6 +216,22 @@ async function odSave(createNew) {
   S.item = await r.json(); S.eTag = S.item.eTag;
 }
 
+const DOC_FOLDER = () => S.path.split('/').slice(0, -1).concat(['Documents']).join('/');
+const pathUrlOf = (p) => GRAPH + '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/');
+async function odUploadText(path, text, type) {
+  const r = await graph(pathUrlOf(path) + ':/content', { method: 'PUT', headers: { 'Content-Type': type || 'text/markdown; charset=utf-8' }, body: text });
+  if (!r.ok) throw new Error('Document upload failed ' + r.status + ': ' + (await r.text()).slice(0, 160));
+  return r.json();
+}
+async function odReadText(path) {
+  const meta = await graph(pathUrlOf(path)); if (!meta.ok) throw new Error('Document not found in OneDrive (' + meta.status + '): ' + path);
+  const item = await meta.json(); const dl = item['@microsoft.graph.downloadUrl'];
+  const r = dl ? await fetch(dl) : await graph(GRAPH + '/me/drive/items/' + item.id + '/content');
+  if (!r.ok) throw new Error('Download failed ' + r.status);
+  return { text: await r.text(), webUrl: item.webUrl };
+}
+const safeName = (t) => String(t || 'document').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+
 /* ===================== Save orchestration ===================== */
 function setPill(text, cls) { const p = $('#savePill'); p.textContent = text; p.className = 'pill' + (cls ? ' ' + cls : ''); }
 function changed() {
@@ -263,7 +287,7 @@ const NAV = [
   { grp: 'Sales' }, { h: '#/t/Opportunities', i: '🎯', l: 'RFQs & Tenders' }, { h: '#/t/Interactions', i: '📝', l: 'Visits & Activity' }, { h: '#/t/Contracts', i: '📑', l: 'Orders & Contracts' },
   { grp: 'Relationships' }, { h: '#/t/Accounts', i: '🏢', l: 'Accounts' }, { h: '#/t/Contacts', i: '👤', l: 'Contacts' }, { h: '#/t/Principals', i: '🏭', l: 'Principals' },
   { grp: 'Growth' }, { h: '#/t/Prequal', i: '✅', l: 'Prequal & Vendor Reg.' }, { h: '#/t/References', i: '🏗️', l: 'Track Record' }, { h: '#/t/MarketIntel', i: '📊', l: 'Market Intel' },
-  { grp: 'Tools' }, { h: '#/brain', i: '🧠', l: 'Brain Dump' }, { h: '#/settings', i: '⚙️', l: 'Settings' },
+  { grp: 'Tools' }, { h: '#/t/Documents', i: '📄', l: 'Documents' }, { h: '#/brain', i: '🧠', l: 'Brain Dump' }, { h: '#/settings', i: '⚙️', l: 'Settings' },
 ];
 function renderChrome() {
   const route = location.hash || '#/home';
@@ -296,6 +320,7 @@ function route() {
     if (view === 'brain') return renderBrain(app);
     if (view === 'settings') return renderSettings(app);
     if (view === 'lists') return renderLists(app);
+    if (view === 'doc') return renderDoc(app, a);
     renderHome(app);
   } catch (e) { console.error(e); app.innerHTML = `<div class="card">Something went wrong: ${esc(e.message)}</div>`; }
 }
@@ -514,6 +539,8 @@ function renderRecord(app, t, id) {
     <h1 dir="auto">${s.icon} ${esc(r[s.title] || '(untitled)')}</h1>
     <div style="margin-top:-6px">${s.idKey ? `<span class="badge">${esc(r[s.idKey])}</span>` : ''}${deptBadge(r.Department || r.Departments)}${t === 'Opportunities' ? stageBadge(r.Stage) : ''}${r.Status ? `<span class="badge">${esc(r.Status)}</span>` : ''}</div>
     ${extra}
+    ${t !== 'Documents' && s.idKey ? docBar(t, id) : ''}
+    ${t === 'Documents' ? `<div class="docbar">${(r.FilePath || r.URL) ? `<button class="docbtn" onclick="location.hash='#/doc/${encodeURIComponent(r.DocID)}'">📖 Open document</button>` : ''}${(r.Links || '').split(/\s*;\s*/).filter(Boolean).map(l => { const [lt, li] = l.split(':'); return C.T[lt] ? `<a class="docbtn" href="#/r/${lt}/${encodeURIComponent(li)}">${C.T[lt].icon} ${esc(C.labelOf(S.model, lt, li))}</a>` : ''; }).join('')}</div>` : ''}
     <div class="card"><div class="fields">${filled.map(f => `<div class="f ${f.t === 'long' ? 'wide' : ''}"><div class="k">${esc(f.label)}</div><div class="v" dir="auto">${fieldValueHTML(f, r[f.k], r)}</div></div>`).join('')}</div></div>
     ${rel}
     ${s.readonly ? '' : `<div class="sticky-actions">${['Items', 'SupplierQuotes', 'Interactions', 'MarketIntel', 'References', 'FX'].includes(t) ? `<button class="btn danger" id="bDel">Delete</button>` : ''}<a class="btn" href="#/e/${t}/new?${encodeURIComponent(JSON.stringify(dupeOf(t, r)))}">Duplicate</a><a class="btn pri" href="#/e/${t}/${encodeURIComponent(id)}">✏️ Edit</a></div>`}`;
@@ -525,6 +552,28 @@ function renderRecord(app, t, id) {
   on('#bArch', () => { C.updateRecord(S.model, t, r, { Archived: 'Yes' }); changed(); route(); });
   on('#bUnarch', () => { C.updateRecord(S.model, t, r, { Archived: 'No' }); changed(); route(); });
   on('#bDel', () => { if (!confirm('Delete this ' + s.singular.toLowerCase() + '? (It stays in OneDrive version history.)')) return; const arr = tb(t); arr.splice(arr.indexOf(r), 1); C.addLog(S.model, 'App', t, id, 'Delete', r[s.title]); changed(); history.back(); });
+}
+function docBar(t, id) {
+  const docs = C.docsFor(S.model, t, id);
+  const add = `<a class="docbtn" href="#/e/Documents/new?${encodeURIComponent(JSON.stringify({ Links: t + ':' + id, Type: 'Other' }))}">＋ Link document</a>`;
+  return `<div class="docbar">${docs.map(d => `<button class="docbtn" onclick="location.hash='#/doc/${encodeURIComponent(d.DocID)}'">📄 ${esc(d.Title)}</button>`).join('')}${add}</div>`;
+}
+async function renderDoc(app, id) {
+  const d = get('Documents', id); if (!d) { app.innerHTML = '<div class="empty">Document not found.</div>'; return; }
+  const links = (d.Links || '').split(/\s*;\s*/).filter(Boolean).map(l => { const [lt, li] = l.split(':'); return C.T[lt] ? `<a class="docbtn" href="#/r/${lt}/${encodeURIComponent(li)}">${C.T[lt].icon} ${esc(C.labelOf(S.model, lt, li))}</a>` : ''; }).join('');
+  app.innerHTML = `<div class="small"><a href="javascript:history.back()">← Back</a> · <a href="#/r/Documents/${encodeURIComponent(id)}">Document details</a></div>
+    <h1 dir="auto">📄 ${esc(d.Title)}</h1><div class="docbar">${links}</div><div id="docbody"><div class="loading"><div class="spin"></div>Opening from OneDrive…</div></div>`;
+  const body = $('#docbody');
+  try {
+    if (d.FilePath) {
+      if (S.mode !== 'onedrive') throw new Error('Connect OneDrive to open stored documents.');
+      const { text, webUrl } = await odReadText(d.FilePath);
+      const html = /\.html?$/i.test(d.FilePath) ? text : marked.parse(text);
+      body.innerHTML = `<div class="doc" dir="auto">${DOMPurify.sanitize(html)}</div><p class="small muted">Stored in OneDrive: <code>${esc(d.FilePath)}</code>${webUrl ? ` · <a href="${esc(webUrl)}" target="_blank" rel="noopener">Open in OneDrive</a>` : ''}</p>`;
+      body.querySelectorAll('.doc a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+    } else if (d.URL) { body.innerHTML = `<div class="card">This document is a link: <a href="${esc(d.URL)}" target="_blank" rel="noopener">${esc(d.URL)}</a></div>`; window.open(d.URL, '_blank'); }
+    else body.innerHTML = `<div class="card">${esc(d.Summary || 'No file or link stored for this document.')}</div>`;
+  } catch (e) { body.innerHTML = `<div class="card" style="color:var(--red)">${esc(e.message)}</div>`; }
 }
 function dupeOf(t, r) { const s = sch(t); const o = {}; s.fields.forEach(f => { if (!f.calc && f.t !== 'id' && r[f.k] !== '') o[f.k] = r[f.k]; }); delete o.Notes; return o; }
 function itemsTable(rows) {
@@ -656,9 +705,11 @@ function renderBrain(app) {
   </div>
   <div class="card"><label class="small"><b>Paste change set</b></label>
     <textarea class="inp" id="cs" style="min-height:160px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px" placeholder='{"crm_changeset":1,"ops":[...]}'></textarea>
-    <div class="row" style="margin-top:8px"><button class="btn pri" id="bPrev">Preview changes</button><button class="btn" id="bPaste">Paste from clipboard</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="bPrev">Preview changes</button><button class="btn" id="bPaste">Paste from clipboard</button><button class="btn" id="bLoad">📂 Load from file</button><input type="file" id="csFile" accept=".json,.txt,application/json,text/plain" class="hide"></div>
   </div><div id="plan"></div>`;
   $('#bSnap').onclick = async () => { const txt = C.snapshot(S.model); try { await navigator.clipboard.writeText(txt); toast('Snapshot copied (' + Math.round(txt.length / 1000) + 'k chars)'); } catch (e) { $('#cs').value = txt; toast('Copy failed; snapshot placed in the box. Copy it manually.'); } };
+  $('#bLoad').onclick = () => $('#csFile').click();
+  $('#csFile').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; $('#cs').value = await f.text(); e.target.value = ''; toast('Loaded ' + f.name); $('#bPrev').click(); };
   $('#bPaste').onclick = async () => { try { $('#cs').value = await navigator.clipboard.readText(); } catch (e) { toast('Clipboard blocked; long-press the box and paste.'); } };
   let parsed = null;
   $('#bPrev').onclick = () => {
@@ -677,13 +728,21 @@ function renderBrain(app) {
         ${x.changes.filter(c => !['Created', 'Updated'].includes(c.field)).map(c => `<div class="ch" dir="auto">• <b>${esc(c.field.replace('+', ''))}</b>: ${c.from !== '' && c.from !== undefined && x.action === 'update' ? `<s>${esc(String(c.from).slice(0, 80))}</s> → ` : ''}${esc(String(c.to).slice(0, 200))}${refLabel(x.table, c.field, c.to)}</div>`).join('')}
       </div>`).join('')}</div>
       <div class="sticky-actions"><button class="btn pri" id="bApply" ${p.plan.some(x => x.status !== 'error') ? '' : 'disabled'}>Apply selected</button></div>`;
-    $('#bApply').onclick = () => {
+    $('#bApply').onclick = async () => {
       const noChange = p.plan.filter(x => x.action === 'no change').map(x => x.i); // keep: they only resolve @keys
       const keepOps = [...document.querySelectorAll('[data-op]')].filter(c => c.checked).map(c => +c.dataset.op).concat(noChange);
       const sub = Object.assign({}, parsed, { ops: parsed.ops.filter((_, i) => keepOps.includes(i)) });
       const p2 = C.planChangeset(S.model, sub);
       if (p2.errors) { toast('Some selected ops now fail (they depended on unticked ones). Review and retry.', 5000); parsed = sub; drawPlan(); return; }
+      const docs = p2.plan.filter(x => x.table === 'Documents' && x.content && x.id);
+      if (docs.length && S.mode !== 'onedrive') { toast('This change set stores documents in OneDrive. Connect OneDrive first (Settings).', 6000); return; }
       S.model = p2.result; C.addLog(S.model, 'Brain dump', 'All', '', 'Changeset', `${p2.source}: ${p2.plan.length} ops applied`);
+      for (const x of docs) {
+        const row = get('Documents', x.id);
+        const path = DOC_FOLDER() + '/' + x.id + ' - ' + safeName(row.Title) + '.md';
+        try { const it = await odUploadText(path, x.content); row.FilePath = path; row.URL = it.webUrl || row.URL; toast('Stored in OneDrive: ' + row.Title); }
+        catch (e) { toast(e.message, 7000); row.Summary = (row.Summary ? row.Summary + '\n' : '') + '[upload failed: ' + e.message + ']'; }
+      }
       changed(); toast(`Applied ${p2.plan.length} changes ✓`); $('#cs').value = ''; $('#plan').innerHTML = `<div class="card">✅ Applied ${p2.plan.length} changes. ${p2.plan.filter(x => x.action === 'insert').map(x => `<a href="#/r/${x.table}/${x.id}">${esc(x.id)}</a>`).join(' ')}</div>`;
     };
   }

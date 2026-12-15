@@ -29,6 +29,7 @@
     Incoterm: ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'DAP', 'DDP'],
     YesNo: ['Yes', 'No'],
     Team: ['Abdullah', 'Ehab', 'Outsourced', 'Sari (legacy)'],
+    DocType: ['Research', 'Company Profile', 'Proposal / Offer', 'Datasheet / Catalogue', 'Meeting Notes', 'Other'],
   };
 
   // Default win probability by stage (used when Probability is blank)
@@ -166,6 +167,14 @@
         F('ValueKWD', 'Value KWD', 'money'), F('AwardedTo', 'Awarded to / bidders', 'text', { w: 30 }), F('AwardedAccountID', 'Winner account', 'ref', { ref: 'Accounts' }),
         F('OurAngle', 'Our angle (what we can sell)', 'long', { w: 40 }), F('Departments', 'Relevant departments', 'multi', { list: 'Department' }),
         F('Source', 'Source', 'text'), F('Notes', 'Notes', 'long', { w: 50 }),
+      ] },
+    { name: 'Documents', prefix: 'DOC', icon: '📄', label: 'Documents', singular: 'Document', title: 'Title', sub: ['Type', 'Created'],
+      help: 'Research reports, proposals and links. Files live in OneDrive (Al-Maamoun CRM/Documents) and open inside the app.',
+      fields: [
+        F('DocID', 'ID', 'id'), F('Title', 'Title', 'text', { req: 1, w: 50 }), F('Type', 'Type', 'list', { list: 'DocType' }),
+        F('Links', 'Linked records (Table:ID; …)', 'text', { w: 40 }), F('Summary', 'Summary', 'long', { w: 60 }),
+        F('FilePath', 'OneDrive file path', 'text', { w: 40 }), F('URL', 'Link / web URL', 'url', { w: 40 }),
+        F('Created', 'Created', 'date', { calc: 1 }), F('Updated', 'Updated', 'date', { calc: 1 }),
       ] },
     { name: 'FX', prefix: '', icon: '💱', label: 'FX Rates', singular: 'Rate', title: 'Currency', sub: ['KWDPerUnit'], system: 1,
       help: 'KWD value of 1 unit of each currency. Update when rates move.',
@@ -345,7 +354,7 @@
         const ca = String(have || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, ''), cb = String(want || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
         if (ca && ca === cb) return true;
         const a = normName(have), b = normName(want); if (!a || !b) return false;
-        return a === b || (b.length >= 4 && (a.includes(b) || b.includes(a)));
+        return a === b || (Math.min(a.length, b.length) >= 5 && (a.includes(b) || b.includes(a)));
       }
       return norm(have) === norm(want);
     }));
@@ -355,6 +364,8 @@
     if (typeof cs === 'string') { cs = JSON.parse(cs.replace(/^```(json)?/m, '').replace(/```\s*$/m, '')); }
     if (!cs || !Array.isArray(cs.ops)) throw new Error('Not a CRM changeset: missing "ops" array.');
     const work = JSON.parse(JSON.stringify(model)); // dry run on a copy
+    SCHEMA.forEach(t => { if (!work.tables[t.name]) work.tables[t.name] = []; });
+    Object.keys(DEFAULT_LISTS).forEach(k => { if (!work.lists[k]) work.lists[k] = DEFAULT_LISTS[k].slice(); });
     const keyMap = {}; const plan = [];
     const resolve = (v) => {
       if (typeof v !== 'string' || !v.includes('@')) return v;
@@ -364,11 +375,14 @@
       const item = { i, op: op.op, table: op.table, key: op.key, status: 'ok', action: '', id: '', title: '', changes: [], error: '' };
       try {
         const s = T[op.table]; if (!s || s.readonly) throw new Error('Unknown table "' + op.table + '"');
-        const data = {}; Object.keys(op.data || {}).forEach(k => { data[k] = resolve(op.data[k]); });
+        const data = {}; Object.keys(op.data || {}).forEach(k => {
+          data[k] = (k === 'Links' || k === 'Links+') && typeof op.data[k] === 'string' ? op.data[k].replace(/@([A-Za-z0-9_]+)/g, (m0, kk) => keyMap[kk] || m0) : resolve(op.data[k]);
+        });
+        if (op.table === 'Documents' && typeof op.content === 'string') item.content = op.content;
         const match = {}; Object.keys(op.match || {}).forEach(k => { match[k] = resolve(op.match[k]); });
         const unknown = Object.keys(data).map(k => k.replace(/\+$/, '')).filter(k => !s.fmap[k]);
         if (unknown.length) item.warn = 'Ignored unknown fields: ' + unknown.join(', ');
-        Object.values(data).concat(Object.values(match)).forEach(v => { if (typeof v === 'string' && /(^|; )@\w/.test(v)) throw new Error('Unresolved reference ' + v); });
+        Object.values(data).concat(Object.values(match)).forEach(v => { if (typeof v === 'string' && /(^|; |:)@\w/.test(v)) throw new Error('Unresolved reference ' + v); });
         let row = null;
         if (op.op === 'delete') {
           const m = findMatches(work, op.table, match);
@@ -592,7 +606,8 @@
     return wb.xlsx.writeBuffer();
   }
 
-  const CRM = { VERSION, SCHEMA, T, DEFAULT_LISTS, STAGE_PROB, CLOSED_STAGES, DEPT_CODE, emptyModel, readWorkbook, writeWorkbook, recompute, insertRecord, updateRecord,
+  function docsFor(model, table, id) { const tag = (table + ':' + id).toLowerCase(); return (model.tables.Documents || []).filter(d => String(d.Links || '').toLowerCase().split(/\s*;\s*/).includes(tag)); }
+  const CRM = { docsFor, VERSION, SCHEMA, T, DEFAULT_LISTS, STAGE_PROB, CLOSED_STAGES, DEPT_CODE, emptyModel, readWorkbook, writeWorkbook, recompute, insertRecord, updateRecord,
     planChangeset, snapshot, nextId, byId, labelOf, splitIds, suggestOfferRef, fxRate, todayISO, nowStamp, toISO, daysFromToday, isBlank, num, norm, normName, findMatches, addLog };
   if (typeof module !== 'undefined' && module.exports) module.exports = CRM; else root.CRM = CRM;
 })(typeof window !== 'undefined' ? window : globalThis);
